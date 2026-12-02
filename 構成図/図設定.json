@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "title": "SO-101 将棋・囲碁 構成図",
+  "title": "SO-101 将棋・囲碁・チェス 構成図",
   "source": "構成図/構成図.json",
   "direction": "TB",
   "hidden_modules": [
@@ -15,13 +15,13 @@
     "shogi_vision": "着手推定<br/>9×9マスの画像差分",
     "shogi_classifier": "駒種・所有者方向・成りの認識<br/>実画像でResNet-18を微調整",
     "shogi_rules": "局面・合法手管理<br/>python-shogi",
-    "shogi_ai": "将棋AI<br/>Fairy-Stockfish",
+    "shogi_ai": "将棋AI<br/>やねうら王 / USI",
     "shogi_stand": "駒台管理の統合<br/>駒種・空きスロット・実測位置",
     "shogi_plan": "将棋操作計画の拡張<br/>移動・取り・打ち<br/>裏返し台での成り・成駒戻し",
     "go_vision": "交点認識<br/>黒石・白石・空",
     "go_geometry": "盤の設定<br/>9路・13路・19路の交点座標",
     "go_rules": "局面・ルール管理<br/>捕獲・コウ・パス・終局",
-    "go_ai": "囲碁AI<br/>エンジン未選定",
+    "go_ai": "囲碁AI<br/>KataGo / GTP",
     "go_inventory": "碁笥・回収先の管理<br/>石の供給位置・アゲハマ置き場",
     "go_plan": "囲碁操作計画<br/>着手交点へ配置<br/>捕獲した複数の石を回収",
     "motion_integration": "共通搬送・運動学の統合<br/>ChessMotion由来の搬送段階<br/>公式FK・IKとの接続",
@@ -35,7 +35,8 @@
     "hardware_models": "機械・モデルの整備<br/>上腕延長の選定・爪・カメラ取付<br/>CAD・URDF・MuJoCoの寸法統一",
     "teaching_snapshots": "静止4姿勢の教示記録",
     "continuous_teaching": "Leader追従・連続教示<br/>画像・関節角・指令を同期記録",
-    "skill_learning": "教示を経路候補へ利用<br/>必要時だけ短い動作をACTで学習"
+    "skill_learning": "教示を経路候補へ利用<br/>必要時だけ短い動作をACTで学習",
+    "chess_ai": "チェスAI<br/>Stockfish / UCI<br/>単体起動"
   },
   "groups": [
     {
@@ -61,6 +62,13 @@
         "go_inventory",
         "go_plan"
       ]
+    },
+    {
+      "id": "chess",
+      "label": "チェス",
+      "modules": [
+        "chess_ai"
+      ]
     }
   ],
   "svg": {
@@ -68,9 +76,10 @@
       "support": 300,
       "shogi": 890,
       "go": 1490,
-      "main": 1190
+      "main": 1190,
+      "chess": 2090
     },
-    "width": 1800,
+    "width": 2400,
     "node_width": 500,
     "node_height": 112,
     "row_gap": 150,
@@ -191,6 +200,10 @@
       "skill_learning": {
         "column": "support",
         "row": 8
+      },
+      "chess_ai": {
+        "column": "chess",
+        "row": 8
       }
     }
   },
@@ -202,4 +215,3 @@
     "shogi/docs/shogi-implementation-plan.md"
   ]
 }
-
