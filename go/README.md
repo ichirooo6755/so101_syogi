@@ -16,6 +16,8 @@ python go/run_katago.py analysis
 
 本体は `go/vendor/KataGo/engine/`、モデルは `go/vendor/KataGo/models/` に展開されます。両方ともGitの管理対象外です。起動スクリプトは同梱のテキスト設定を使い、指定したプロトコルを標準入出力で利用できます。
 
+Windowsで `WinError 4551` が出る場合は、KataGoの実行ファイルがOSのアプリケーション制御でブロックされています。このPCでの検証では取得・展開まで完了しました。
+
 ## 将棋から流用できる見込みのもの
 
 - 盤四隅の検出（ArUco マーカー）と、盤座標 → ロボット座標の変換の枠組み
