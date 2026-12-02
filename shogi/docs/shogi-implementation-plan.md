@@ -36,7 +36,7 @@
 | モーター・較正・教示 | [huggingface/lerobot](https://github.com/huggingface/lerobot) | `SO101Follower`、`SO101Leader`、`get_observation`、`send_action`、データ記録を使う。低水準のサーボ通信を作り直さない |
 | チェス由来の搬送 | [yanizhang-yz/so-arm101-chess-robot](https://github.com/yanizhang-yz/so-arm101-chess-robot/tree/bb091cb96cf24192d632fee56ef959599b57de29) | `ChessMotion` の接近・段階下降・把持・持ち上げ・配置と `ArmBackend` / `MockArm` を第一候補とする。9×9、平たい駒、駒台、裏返しの橋渡しを追加する |
 | FK・IK | [LeRobot RobotKinematics / Placo](https://github.com/huggingface/lerobot/blob/main/src/lerobot/model/kinematics.py) | 公式モデルを使う運動学の基準。候補の残差・関節範囲・経路接触は別途検査する。チェス側の IK は比較用に残す |
-| 将棋の局面・指し手 | [python-shogi](https://github.com/The-User-Python/python-shogi)、[Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish) | 既存導入を継続。局面・合法手・USI を再実装せず、Mac で AI の応手を計算する |
+| 将棋の局面・指し手 | [python-shogi](https://github.com/The-User-Python/python-shogi)、[やねうら王](https://github.com/yaneurao/YaneuraOu) | 局面と合法手はpython-shogiで管理し、USIで応手を取得する |
 | 四隅・カメラ較正 | [OpenCV ArUco](https://docs.opencv.org/4.x/d9/d6a/group__aruco.html)、[calib3d](https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html) | 既存の四隅マーカー、レンズ歪み補正、盤座標変換を利用。カメラが動く観測には外部較正も必要 |
 | 人の手の検出 | [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/python) と画像の動き | 観測画像に手がある間の着手確定を抑止する候補。実際の画角で評価し、検出なしだけで安全を保証しない |
 | 駒認識 | [Torchvision ResNet-18](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html) | 既存の画像分類器を実際の駒で微調整。正規化した 81 マスと合法手の比較に使う |
@@ -149,7 +149,7 @@ USB-C は既存の [JPEG 取得ファーム](../firmware/ShogiCamera/README.md)�
 
 **学習するもの・しないもの**
 
-将棋の思考は Fairy-Stockfish に任せるので、新たな棋力学習は不要。関節制御・較正・届く範囲は設計と実測で成立させる。学習の対象は次の順序で限定する。
+将棋の思考はやねうら王に任せるので、新たな棋力学習は不要。関節制御・較正・届く範囲は設計と実測で成立させる。学習の対象は次の順序で限定する。
 
 1. **駒種・向き・成りの認識。** 盤補正後の各マスを既存 ResNet-18 で分類する。14 駒種×2 方向＋空の 29 クラスを基準とし、手・遮蔽・低信頼画像は別に棄却する。実物の駒、XIAO、実照明で撮影し、まず各非空クラス 100〜300 枚を収集の目安とする。これは必要枚数の保証ではなく、誤りを見て追加する。連続動画の隣接フレームを学習と評価に分けず、撮影日・配置ごとに分離する。
 2. **難しい箇所の教示。** Leader で成功する接近・把持・解放を教える。最初は記録を IK の初期姿勢や候補経路に利用する。数例で直る箇所に、いきなり大きな学習をかけない。物理的に届かないマスは設計へ戻す。
@@ -236,7 +236,7 @@ flowchart TB
         shogi_vision["着手推定<br/>9×9マスの画像差分"]
         shogi_classifier["駒種・所有者方向・成りの認識<br/>実画像でResNet-18を微調整"]
         shogi_rules["局面・合法手管理<br/>python-shogi"]
-        shogi_ai["将棋AI<br/>Fairy-Stockfish"]
+        shogi_ai["将棋AI<br/>やねうら王 / USI"]
         shogi_stand["駒台管理の統合<br/>駒種・空きスロット・実測位置"]
         shogi_plan["将棋操作計画の拡張<br/>移動・取り・打ち<br/>裏返し台での成り・成駒戻し"]
     end
@@ -245,9 +245,13 @@ flowchart TB
         go_vision["交点認識<br/>黒石・白石・空"]
         go_geometry["盤の設定<br/>9路・13路・19路の交点座標"]
         go_rules["局面・ルール管理<br/>捕獲・コウ・パス・終局"]
-        go_ai["囲碁AI<br/>エンジン未選定"]
+        go_ai["囲碁AI<br/>KataGo / GTP"]
         go_inventory["碁笥・回収先の管理<br/>石の供給位置・アゲハマ置き場"]
         go_plan["囲碁操作計画<br/>着手交点へ配置<br/>捕獲した複数の石を回収"]
+    end
+    subgraph chess["チェス"]
+        direction TB
+        chess_ai["チェスAI<br/>Stockfish / UCI<br/>単体起動"]
     end
     ui_backend --> ui_extension
     ui_extension --> camera
@@ -281,9 +285,9 @@ flowchart TB
     classDef implemented fill:#ffffff,stroke:#64748b,stroke-width:1.5px;
     class ui_backend,camera,shogi_vision,shogi_rules,shogi_ai,live_gate,teaching_snapshots implemented;
     classDef prototype_unintegrated fill:#fff3df,stroke:#d18a21,stroke-width:2px;
-    class board_tracking,shogi_stand,shogi_plan,simulation,lerobot_control,hardware_models prototype_unintegrated;
+    class board_tracking,shogi_stand,shogi_plan,go_ai,chess_ai,simulation,lerobot_control,hardware_models prototype_unintegrated;
     classDef planned fill:#eaf5ff,stroke:#2684c7,stroke-width:2px,stroke-dasharray:5 5;
-    class ui_extension,image_guard,shogi_classifier,go_vision,go_geometry,go_rules,go_ai,go_inventory,go_plan,motion_integration,execution_monitor,post_action_verify,commit_record,recovery,continuous_teaching,skill_learning planned;
+    class ui_extension,image_guard,shogi_classifier,go_vision,go_geometry,go_rules,go_inventory,go_plan,motion_integration,execution_monitor,post_action_verify,commit_record,recovery,continuous_teaching,skill_learning planned;
     classDef in_progress fill:#fff8cc,stroke:#b89b18,stroke-width:2px;
     classDef software_verified fill:#e3f6e8,stroke:#33844a,stroke-width:2px;
     classDef hardware_verified fill:#bce8c9,stroke:#146b36,stroke-width:2.5px;

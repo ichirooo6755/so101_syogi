@@ -6,14 +6,15 @@
 | 領域 | 状態の一文 | 詳細の正本 |
 | --- | --- | --- |
 | 将棋 | 開発途中。Mac 上の対局ループとシミュレーションはあるが、実機対局は未成立 | [`shogi/README.md`](../shogi/README.md)、[`shogi/docs/shogi-implementation-plan.md`](../shogi/docs/shogi-implementation-plan.md) |
-| 囲碁 | 未着手（設計メモのみ） | [`go/README.md`](../go/README.md) |
+| 囲碁 | KataGoの取得と単体起動に対応。対局ループとの接続は計画段階 | [`go/README.md`](../go/README.md) |
+| チェス | Stockfishの取得と単体起動に対応。対局ループとの接続は計画段階 | [`chess/README.md`](../chess/README.md) |
 | SO-101 台座・CAD | 手首カメラ＋HX711 台座は V8（ねじ固定）まで試作。筆保持は V8 本体4点。実印刷・強度・通電は未検証 | [`so101/README.md`](../so101/README.md)、[`so101/output/README.md`](../so101/output/README.md) |
 | SO-101 書道 | 実機で 1–4 文字を書く段階。正本は別リポジトリ [syodo](https://github.com/ichirooo6755/syodo)。本リポジトリの `so101/syodo/` は同内容の取り込み（学習 run・データセットは大容量のため未収録） | [`so101/syodo/README.md`](../so101/syodo/README.md)、[`so101/syodo/docs/hardware-open.md`](../so101/syodo/docs/hardware-open.md)、[`so101/syodo/docs/training-runs.md`](../so101/syodo/docs/training-runs.md) |
 | 薄膜シミュ | 履歴として取り込み。コードと代表出力のみ（大きな状態ファイルは未収録） | [`so101/soap_film/README.md`](../so101/soap_film/README.md) |
 
 ## 将棋の進捗（要約）
 
-- **できること**: GUI、「対局を始める」、ArUco 四隅で盤正面化の試作、画像差分＋合法手で人の手候補、Fairy-Stockfish の応手、MuJoCo での移動・取り・打ち・成り計画と到達評価。
+- **既存のソフトウェア**: GUI、「対局を始める」、ArUco 四隅で盤正面化の試作、画像差分＋合法手で人の手候補、やねうら王のUSI接続、MuJoCo での移動・取り・打ち・成り計画と到達評価。
 - **できないこと／未検証**: 実機へのモーター送信（`shogi/app/robot_arm.py` が拒否）、実盤でのマーカー検出精度、実機での把持・取り・打ち・成り、駒台の本実装、上腕延長の最終寸法決定と印刷・組付け。
 - **延長部品**: +50 / +58 / +75 / +100 / +125 mm の比較試作（STEP/STL・試算 JSON）が `shogi/output/upper_arm_extension/` にある。最終寸法は未決定。
 - **手首カメラ**: XIAO ESP32S3 Sense 用ファームとマウント試作あり。実機撮影は未試験。
@@ -28,22 +29,14 @@
 
 ## 囲碁の進捗（要約）
 
-- ローカルにも実装ファイルは無かった。`go/README.md` に将棋からの流用見込みと、交点座標・石の把持・碁笥・ルール選定の洗い出しだけ置いた。
+- `go/README.md` にKataGoの単体起動と、交点座標・石の把持・碁笥・ルール管理の計画を記載。
 - 盤座標の設計置き場は [`board-geometry.md`](board-geometry.md)。
 
-## 対局エンジンとルールライブラリの収録状況（2026-11-13 確認）
+## 対局エンジンとルールライブラリ
 
-今回の対象ブランチ3本に、実ファイルの収録に関する未コミットの変更はありません。囲碁と将棋・チェスはローカルでコミット済みで、GitHub への push が残っています。
+やねうら王、KataGo、Stockfishの実行ファイル・モデル・評価関数は、[共通インストーラー](../install_game_engine.py) がセットアップ時に上流のGitHubから取得します。配布元・ライセンス・起動手順は[ルートREADME](../README.md#対局エンジンのセットアップ)と各エンジンの配布元を参照してください。
 
-| 対象 | ブランチ | ローカルでコミット済みの内容 | GitHub の状態 |
-| --- | --- | --- | --- |
-| 囲碁・KataGo | [`codex/go-integration`](https://github.com/ichirooo6755/so101_syogi/tree/codex/go-integration) | `5cc3e4c`、`b468399`、`56cf79b`、`b7d06d6`。 `go/vendor/KataGo/` の Windows x64 用 v1.17.1 と DLL、Apple Silicon・Intel Mac 用 v1.17.2 と共有ライブラリ、学習済みモデル、対応ソース、ライセンス、出典。設定と起動方法を更新し、取得スクリプトを削除。 | `deaf1b2` まで。左記4件の push 待ち。 |
-| 将棋・やねうら王 | [`codex/chess-stockfish-yaneuraou`](https://github.com/ichirooo6755/so101_syogi/tree/codex/chess-stockfish-yaneuraou) | `6d713cf`。 `shogi/vendor/YaneuraOu/` の Windows x64・Apple Silicon・Intel Mac 用 V9.00、Háo 評価関数 `engine/eval/nn.bin`、対応ソースとライセンス、起動パスの更新。 | `edc9f68` まで。左記1件の push 待ち。 |
-| チェス・Stockfish | [`codex/chess-stockfish-yaneuraou`](https://github.com/ichirooo6755/so101_syogi/tree/codex/chess-stockfish-yaneuraou) | 同じ `6d713cf`。 `chess/vendor/Stockfish/` の Stockfish 19 Windows x64 実行ファイル、macOS ユニバーサル版のアーカイブ、NNUE、対応ソースとライセンス、起動方法の更新と取得スクリプトの削除。 | 将棋と同じコミットで反映予定。 |
-| 3ゲームのルールライブラリ | [`codex/game-rule-libraries`](https://github.com/ichirooo6755/so101_syogi/tree/codex/game-rule-libraries/rules/vendor) | `rules/vendor/` の `@sabaki/go-board` 1.4.3、`tsshogi` 2.3.4、`chess.js` 1.4.0 の配布ファイル。 | `bb82c00` で収録を確認済み。 |
-
-- [ ] `codex/go-integration` と `codex/chess-stockfish-yaneuraou` のコミットを GitHub に反映する。通常の push は大容量転送中にタイムアウトまたは切断し、Git LFS はリポジトリの予算超過で拒否された。
-- [ ] 反映後に両ブランチを新規にチェックアウトし、エンジンと評価ファイルが収録されていること、取得スクリプトを使わず起動できることを確認する。Windows では KataGo の応手・解析と Stockfish の応手を確認済み。やねうら王はこのPCのアプリケーション制御で起動が止まり、macOS での各エンジンの動作確認も残っている。
+ルールライブラリの選定は [`codex/game-rule-libraries`](https://github.com/ichirooo6755/so101_syogi/tree/codex/game-rule-libraries/rules) に記録しています。
 
 ## 大容量で実ファイルを入れていない進捗データ
 

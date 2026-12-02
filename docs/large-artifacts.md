@@ -14,6 +14,7 @@
 | `.f3d` の中間バックアップ（`*_before_*`、`source_cad/` の重複、`*_backup.f3d` 等、112 個・約 360 MB の大半） | 各約 10 MB が多数重複 | 同じアセンブリの複製が多くリポジトリが膨らむ | 完成形は `so101/output/*.f3d`、`so101/output/camera_mount_v8/*.f3d`、印刷パッケージ zip 内の F3D/STEP、バージョンごとの STEP/STL を収録。変更前スナップショットの置き場は `so101/reference/`（STEP/STL・資料を収録） |
 | `so101/syodo/data/`（KanjiVG・kanjidic2・animcjk 等と `hardware/desk.json`） | 約 76 MB、2326 ファイル | 元リポジトリ（syodo）でも Git 対象外のデータセットと実機較正値 | 取得元は `so101/syodo/THIRD_PARTY.md` と各 README。較正は実機で再作成する |
 | 仮想環境（`so101/.analysis-venv/`、`so101/syodo/.venv/`、`syogi/.venv*/`）、`vendor/`、`build/` | 各数百 MB | 再作成・再取得できる | `requirements.txt`、`shogi/scripts/fetch_upstream.sh` |
+| やねうら王・KataGo・Stockfishの本体と学習済みモデル | 配布ファイルによる | 上流から再取得できる | [GitHubから固定版を取得する手順](../README.md#対局エンジンのセットアップ) |
 
 ## 必要になったら
 
