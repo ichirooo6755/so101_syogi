@@ -29,10 +29,8 @@ python "構成図/show.py" open
 
 アーム対局に用いる実機は SO-101（SO-ARM101 系の6軸アーム）です。
 
-今後、`syogi` の作業はすべてこの GitHub リポジトリ上で行い、変更は直接コミットします。ローカルの `syogi` フォルダは作業先を案内する README の参照用です。
-
 - 対象リポジトリ: https://github.com/ichirooo6755/so101_syogi
-- 取り込み元（旧ローカルフォルダ）: `~/Documents/ChatGPT/syogi` が将棋の本体、`~/Documents/ChatGPT/so101` が SO-101 本体まわり（カメラ／ロードセル台座・書道）。どちらも本リポジトリに入れました。`nnw`、`kobelco` は別プロジェクトなので入れていません（理由は [docs/repo-map.md](docs/repo-map.md)）。
+- 作業元（ローカル）: `~/Documents/ChatGPT/syogi` が将棋の本体、`~/Documents/ChatGPT/so101` が SO-101 本体まわり（カメラ／ロードセル台座・書道）。どちらも本リポジトリに入れました。`nnw`、`kobelco` は別プロジェクトなので入れていません（理由は [docs/repo-map.md](docs/repo-map.md)）。
 
 ## 現在地（2026-11-10 時点・引き継ぎ用）
 
