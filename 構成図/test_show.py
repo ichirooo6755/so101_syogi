@@ -157,7 +157,7 @@ class DiagramTest(unittest.TestCase):
             rectangle = node.find(ns + "rect")
             x, y, w, h = (float(rectangle.attrib[key]) for key in ("x", "y", "width", "height"))
             boxes[node.attrib["data-module"]] = (x, y, x + w, y + h)
-        self.assertEqual(len(boxes), 29)
+        self.assertEqual(set(boxes), set(self.config["labels"]))
         for ident, (left, top, right, bottom) in boxes.items():
             for other, (x1, y1, x2, y2) in boxes.items():
                 if ident != other:
