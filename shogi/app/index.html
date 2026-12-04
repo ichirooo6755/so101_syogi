@@ -57,10 +57,100 @@ async function api(action, extra={}){const r=await fetch('/api',{method:'POST',h
 function tell(message,warning=false){$('#notice').textContent=message;$('#notice').classList.toggle('warning',warning)}
 function square(s){return s[0]+'一二三四五六七八九'[s.charCodeAt(1)-97]}
 function moveName(usi){if(!usi)return '';const pieces={P:'歩',L:'香',N:'桂',S:'銀',G:'金',B:'角',R:'飛'};if(usi[1]==='*')return (pieces[usi[0]]||usi[0])+'を'+square(usi.slice(2,4))+'に打つ';return square(usi.slice(0,2))+' → '+square(usi.slice(2,4))+(usi.endsWith('+')?'（成る）':'')}
-function updatePreviewState(d){const canPreview=Boolean(d&&!d.game_over&&!d.ai_turn&&Array.isArray(d.legal_moves));const key=[d?.sfen||d?.board||'',d?.turn||'',d?.ai_side||'',Boolean(d?.ai_turn),Boolean(d?.game_over)].join('|');if(key!==lastPreviewKey||!canPreview){selectedSource=null;lastPreviewKey=key}previewCanSelect=canPreview;destinationsBySource=new Map();if(!canPreview)return;for(const usi of d.legal_moves){if(typeof usi!=='string'||usi[1]==='*'||!/^[1-9][a-i][1-9][a-i]\+?$/.test(usi))continue;const from=usi.slice(0,2), to=usi.slice(2,4);if(!destinationsBySource.has(from))destinationsBySource.set(from,new Set());destinationsBySource.get(from).add(to)}if(selectedSource&&!destinationsBySource.has(selectedSource))selectedSource=null}
-function selectSquare(sq){if(!previewCanSelect)return;if(sq===selectedSource){selectedSource=null}else if(destinationsBySource.has(sq)){selectedSource=sq}else if(selectedSource&&destinationsBySource.get(selectedSource)?.has(sq)){return}else{selectedSource=null}renderBoardPreview()}
-function renderBoardPreview(){const board=$('#board'), destinations=selectedSource?(destinationsBySource.get(selectedSource)||new Set()):new Set();for(const el of board.children){const sq=el.square, classes=['cell'];let previewRole='';if(previewCanSelect){if(sq===selectedSource){classes.push('selected');previewRole='selected'}else if(destinations.has(sq)){classes.push('destination');previewRole='destination'}else if(destinationsBySource.has(sq)){classes.push('selectable')}}el.className=classes.join(' ');if(previewRole)el.setAttribute?.('data-preview',previewRole);else el.removeAttribute?.('data-preview')}const hint=$('#previewHint');if(hint){if(latest?.game_over)hint.textContent='対局終了のため、盤上の移動先プレビューは無効です。';else if(latest?.ai_turn)hint.textContent='ロボットの手番中は、盤上の移動先プレビューは無効です。';else if(selectedSource)hint.textContent=`${square(selectedSource)} の移動先を表示中（同じ駒で解除・別の駒で切替・着手は確定しません）。`;else hint.textContent='自分の手番に盤上の駒をクリックすると、動かせるマスを確認できます（着手は確定しません）。'}}
-function renderBoard(position){const names={p:'歩',l:'香',n:'桂',s:'銀',g:'金',b:'角',r:'飛',k:'玉','+p':'と','+l':'成香','+n':'成桂','+s':'成銀','+b':'馬','+r':'龍'}, board=$('#board'), ranks='abcdefghi';board.replaceChildren();const makeCell=sq=>{const el=document.createElement('span');el.className='cell';el.square=sq;el.setAttribute?.('data-square',sq);el.onclick=()=>selectSquare(sq);return el};const rows=(position||'').split('/');for(let rank=0;rank<rows.length;rank++){let promote=false, file=9;for(const c of rows[rank]){if(c==='+'){promote=true;continue}if(/\d/.test(c)){for(let i=0;i<Number(c);i++){board.append(makeCell(String(file)+(ranks[rank]||'')));file--}continue}const el=makeCell(String(file)+(ranks[rank]||''));const piece=document.createElement('span');if(c===c.toLowerCase())piece.className='white';piece.textContent=names[(promote?'+':'')+c.toLowerCase()]||c;el.append(piece);board.append(el);promote=false;file--}}}
+function updatePreviewState(d){
+  const canPreview=Boolean(d&&!d.game_over&&!d.ai_turn&&Array.isArray(d.legal_moves));
+  const key=[d?.sfen||d?.board||'',d?.turn||'',d?.ai_side||'',Boolean(d?.ai_turn),Boolean(d?.game_over)].join('|');
+  if(key!==lastPreviewKey||!canPreview){
+    selectedSource=null;
+    lastPreviewKey=key;
+  }
+  previewCanSelect=canPreview;
+  destinationsBySource=new Map();
+  if(!canPreview)return;
+  for(const usi of d.legal_moves){
+    if(typeof usi!=='string'||usi[1]==='*'||!/^[1-9][a-i][1-9][a-i]\+?$/.test(usi))continue;
+    const from=usi.slice(0,2), to=usi.slice(2,4);
+    if(!destinationsBySource.has(from))destinationsBySource.set(from,new Set());
+    destinationsBySource.get(from).add(to);
+  }
+  if(selectedSource&&!destinationsBySource.has(selectedSource))selectedSource=null;
+}
+function selectSquare(sq){
+  if(!previewCanSelect)return;
+  if(sq===selectedSource){
+    selectedSource=null;
+  }else if(destinationsBySource.has(sq)){
+    selectedSource=sq;
+  }else if(selectedSource&&destinationsBySource.get(selectedSource)?.has(sq)){
+    return;
+  }else{
+    selectedSource=null;
+  }
+  renderBoardPreview();
+}
+function renderBoardPreview(){
+  const board=$('#board'), destinations=selectedSource?(destinationsBySource.get(selectedSource)||new Set()):new Set();
+  for(const el of board.children){
+    const sq=el.square, classes=['cell'];
+    let previewRole='';
+    if(previewCanSelect){
+      if(sq===selectedSource){
+        classes.push('selected');
+        previewRole='selected';
+      }else if(destinations.has(sq)){
+        classes.push('destination');
+        previewRole='destination';
+      }else if(destinationsBySource.has(sq)){
+        classes.push('selectable');
+      }
+    }
+    el.className=classes.join(' ');
+    if(previewRole)el.setAttribute?.('data-preview',previewRole);
+    else el.removeAttribute?.('data-preview');
+  }
+  const hint=$('#previewHint');
+  if(hint){
+    if(latest?.game_over)hint.textContent='対局終了のため、盤上の移動先プレビューは無効です。';
+    else if(latest?.ai_turn)hint.textContent='ロボットの手番中は、盤上の移動先プレビューは無効です。';
+    else if(selectedSource)hint.textContent=`${square(selectedSource)} の移動先を表示中（同じ駒で解除・別の駒で切替・着手は確定しません）。`;
+    else hint.textContent='自分の手番に盤上の駒をクリックすると、動かせるマスを確認できます（着手は確定しません）。';
+  }
+}
+function renderBoard(position){
+  const names={p:'歩',l:'香',n:'桂',s:'銀',g:'金',b:'角',r:'飛',k:'玉','+p':'と','+l':'成香','+n':'成桂','+s':'成銀','+b':'馬','+r':'龍'};
+  const board=$('#board'), ranks='abcdefghi';
+  board.replaceChildren();
+  const makeCell=sq=>{
+    const el=document.createElement('span');
+    el.className='cell';
+    el.square=sq;
+    el.setAttribute?.('data-square',sq);
+    el.onclick=()=>selectSquare(sq);
+    return el;
+  };
+  const rows=(position||'').split('/');
+  for(let rank=0;rank<rows.length;rank++){
+    let promote=false, file=9;
+    for(const c of rows[rank]){
+      if(c==='+'){promote=true;continue;}
+      if(/\d/.test(c)){
+        for(let i=0;i<Number(c);i++){
+          board.append(makeCell(String(file)+(ranks[rank]||'')));
+          file--;
+        }
+        continue;
+      }
+      const el=makeCell(String(file)+(ranks[rank]||''));
+      const piece=document.createElement('span');
+      if(c===c.toLowerCase())piece.className='white';
+      piece.textContent=names[(promote?'+':'')+c.toLowerCase()]||c;
+      el.append(piece);
+      board.append(el);
+      promote=false;
+      file--;
+    }
+  }
+}
 function render(d){latest=d;updatePreviewState(d);renderTeaching(d.teaching);renderLearned(d.learned_teaching);renderBoard(d.board);renderBoardPreview();const a=d.auto||{}, running=!['idle','paused','finished'].includes(a.status);if(running||a.status==='paused')gameStarted=true;$('#start').textContent=gameStarted?'自動検知を再開':'対局を始める';$('#start').hidden=running;$('#stop').hidden=!running;$('#side').disabled=gameStarted;$('#turn').textContent=d.game_over?'対局終了':(d.ai_turn?'ロボットの手番':'あなたの手番');$('#lastMove').textContent=a.last_human?'あなたの手：'+moveName(a.last_human):'';$('#aiMove').textContent=d.pending?'AI の手：'+moveName(d.pending.usi):d.engine_error?'AI：'+d.engine_error:'';tell(uiError||a.message||'盤とカメラを準備して、対局を始めてください。',Boolean(uiError)||a.status==='robot_blocked'||a.status==='ambiguous'||a.status==='looking');const choices=$('#choices');choices.replaceChildren();const options=a.candidates||[];for(const c of options){const b=document.createElement('button');const canPromote=!c.usi.endsWith('+')&&options.some(x=>x.usi===c.usi+'+');b.textContent=moveName(c.usi)+(canPromote?'（成らない）':'');b.onclick=()=>act(async()=>render(await api('auto_select',{usi:c.usi})));choices.append(b)}if(a.status==='ambiguous'){const retry=document.createElement('button');retry.textContent='候補にない・撮り直す';retry.onclick=()=>act(async()=>render(await api('auto_retry')));choices.append(retry)}for(const c of d.pending?.teach_suggestions||[]){const b=document.createElement('button');b.textContent=square(c.square)+'の'+(c.operation==='pick'?'つかみ方':'置き方')+'を教える';b.onclick=()=>act(async()=>{render(await api('auto_stop'));$('#teachSquare').value=c.square;$('#teachOperation').value=c.operation;$('#teaching').open=true;await findTeachingUSB();$('#teaching').scrollIntoView({behavior:'smooth',block:'start'})});choices.append(b)}if(d.pending&&d.pending.reach&&d.pending.reach!=='ok'){const b=document.createElement('button');b.textContent='この手は人が置いて記録';b.onclick=()=>act(async()=>{if(!confirm('表示された AI の手を実盤に反映し、持ち駒も確認しましたか？'))return;render(await api('confirm_ai',{usi:d.pending.usi,confirmed:true}))});choices.append(b)}if(a.image){$('#camera').src='data:image/jpeg;base64,'+a.image;$('#camera').style.display='block'}const sim=d.simulation||{};$('#diagnostic').textContent=sim.status==='running'?'シミュレーション中…':sim.status==='finished'?'シミュレーション：'+(sim.result?.success?'仮条件で成功':'仮条件で未完了')+'（実機は未検証）':sim.status==='error'?'シミュレーション：'+sim.error:'';}
 function renderTeaching(t){const active=t&&t.status==='recording',changed=active&&(t.mode!=='leader'||t.operation!==$('#teachOperation').value||t.square!==$('#teachSquare').value||t.side!==$('#side').value);$('#teachCapture').disabled=!active||changed;$('#teachStatus').textContent=!t||t.status==='idle'?'マスを選び、記録を始めます。':changed?'マスや動きを変えた場合は、記録を始め直してください。':t.status==='recorded_unverified'?`${square(t.square)} の 4 姿勢を保存しました。実機経路は未検証です。`:`${square(t.square)}：${t.recorded+1}/${t.total} ${t.next}`}
 function renderLearned(info){const list=$('#learnedChoices');list.replaceChildren();const candidates=info?.side===$('#side').value?info.candidates||[]:[];$('#learnedHint').textContent=candidates.length?'学習モデルの仮想試行で失敗した候補（実盤は未検証）：':'現在の設定と一致する学習試行の候補はありません。';for(const c of candidates){const b=document.createElement('button');b.textContent=square(c.square)+'の'+(c.operation==='pick'?'つかみ':'置き');b.onclick=()=>act(async()=>{if(latest?.auto?.status!=='idle'&&latest?.auto?.status!=='paused')render(await api('auto_stop'));$('#teachSquare').value=c.square;$('#teachOperation').value=c.operation;renderTeaching(latest?.teaching)});list.append(b)}}

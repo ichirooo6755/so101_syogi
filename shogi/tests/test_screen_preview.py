@@ -61,10 +61,15 @@ class ScreenPreviewStateTests(unittest.TestCase):
         self.assertIn('7g7f', data['legal_moves'])
 
     def test_state_enumerates_legal_moves_once_including_drops_and_promotions(self):
-        # Position after 7g7f 3c3d 8h2b+ 3a2b: black has bishop in hand and promotions on board.
-        sfen = 'lnsgk1snl/1r4gb1/pppppp1pp/6p2/9/2P6/PP1PPPPPP/7R1/LNSGKGSNL b B 5'
-        server.board = shogi.Board(sfen)
-        expected = [m.usi() for m in shogi.Board(sfen).legal_moves]
+        # Reachable legal position where every move is checked against board.legal_moves before pushing,
+        # 8h bishop has optional promotion pairs (8h2b/8h2b+, 8h3c/8h3c+), and P*5f / P*5e drops are legal.
+        real_board = shogi.Board()
+        for usi in ['7g7f', '3c3d', '5g5f', '4a3b', '5f5e', '5c5d', '5e5d', '1c1d', '5d5c+', '9c9d']:
+            move = shogi.Move.from_usi(usi)
+            self.assertIn(move, real_board.legal_moves)
+            real_board.push(move)
+        sfen = real_board.sfen()
+        expected = [m.usi() for m in real_board.legal_moves]
 
         class SinglePassMoves:
             def __init__(self, moves):
@@ -76,26 +81,37 @@ class ScreenPreviewStateTests(unittest.TestCase):
                 return iter(self._moves)
 
         counter = SinglePassMoves([shogi.Move.from_usi(u) for u in expected])
-        original_board = server.board
 
         class BoardProxy:
             def __getattr__(self, name):
                 if name == 'legal_moves':
                     return counter
-                return getattr(original_board, name)
+                return getattr(real_board, name)
 
         server.board = BoardProxy()
         try:
             data = server.state()
         finally:
-            server.board = original_board
+            server.board = real_board
 
         self.assertEqual(counter.calls, 1)
         self.assertEqual(data['sfen'], sfen)
         self.assertEqual(data['turn'], '先手')
         self.assertEqual(data['legal_count'], len(expected))
         self.assertEqual(data['legal_moves'], expected)
-        self.assertTrue(any(u.startswith('B*') for u in data['legal_moves']))
+        self.assertEqual(set(data['legal_moves']), set(expected))
+        self.assertIn('8h2b', data['legal_moves'])
+        self.assertIn('8h2b+', data['legal_moves'])
+        self.assertIn('8h3c', data['legal_moves'])
+        self.assertIn('8h3c+', data['legal_moves'])
+        self.assertIn('P*5f', data['legal_moves'])
+        self.assertIn('P*5e', data['legal_moves'])
+
+        status, http_data = self.post_state()
+        self.assertEqual(status, 200)
+        self.assertEqual(http_data['legal_moves'], expected)
+        self.assertEqual(http_data['legal_count'], len(expected))
+        self.assertEqual(server.board.sfen(), sfen)
 
 
 if __name__ == '__main__':
