@@ -467,8 +467,9 @@ def automatic_game(source, value, stop):
 
 def state():
     side='black' if ai_side==shogi.BLACK else 'white'
+    legal_moves=[move.usi() for move in board.legal_moves]
     return {'sfen':board.sfen(),'board':board.sfen().split()[0], 'turn':'先手' if board.turn==shogi.BLACK else '後手',
-            'legal_count':len(list(board.legal_moves)), 'game_over':board.is_game_over(),
+            'legal_count':len(legal_moves), 'legal_moves':legal_moves, 'game_over':board.is_game_over(),
             'ai_side':'先手' if ai_side==shogi.BLACK else '後手', 'ai_turn':board.turn==ai_side,
             'pending':pending, 'engine_error':engine_error,
             'simulation':{**sim_job,'stale':sim_job.get('revision') is not None and sim_job.get('revision')!=game_revision},
