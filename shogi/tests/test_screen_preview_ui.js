@@ -1,6 +1,7 @@
 // Exercise board square coordinates and legal-move preview without a browser, camera, or motor.
 'use strict';
 const assert = require('node:assert/strict');
+const { webcrypto } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -63,10 +64,10 @@ const PROMO_DROP_LEGAL_MOVES = [
   'P*5b', 'P*5d', 'P*5e', 'P*5f', 'P*5g', 'P*5h',
 ];
 
-function makeHarness(initialState) {
+function makeHarness(initialState, respond) {
   let state = JSON.parse(JSON.stringify(initialState));
   const elements = new Map();
-  const selects = new Set(['side', 'cameraSource', 'usbPort', 'teachSquare', 'teachOperation', 'teachFollower', 'teachLeader']);
+  const selects = new Set(['mode', 'side', 'cameraSource', 'usbPort', 'teachSquare', 'teachOperation', 'teachFollower', 'teachLeader']);
   const get = (id) => {
     if (!elements.has(id)) elements.set(id, new Element(selects.has(id) ? 'select' : 'div'));
     return elements.get(id);
@@ -77,13 +78,19 @@ function makeHarness(initialState) {
 
   const requests = [];
   const scheduledTimers = [];
+  const confirmations = [];
+  let confirms = true;
   const context = {
+    crypto: webcrypto,
     document: {
       querySelector: (s) => get(s.slice(1)),
       createElement: (tag) => new Element(tag),
     },
     location: { pathname: '/test-token' },
-    confirm: () => true,
+    confirm: (message) => {
+      confirmations.push(message);
+      return confirms;
+    },
     setTimeout: (fn, ms) => {
       scheduledTimers.push({ fn, ms });
       return scheduledTimers.length;
@@ -91,6 +98,8 @@ function makeHarness(initialState) {
     fetch: async (_url, options) => {
       const body = JSON.parse(options.body);
       requests.push(body);
+      const custom = await respond?.(body, state, (next) => { state = next; });
+      if (custom !== undefined) return { ok: true, json: async () => custom };
       if (body.action === 'usb_ports') return { ok: true, json: async () => ({ ports: [] }) };
       return { ok: true, json: async () => JSON.parse(JSON.stringify(state)) };
     },
@@ -102,6 +111,8 @@ function makeHarness(initialState) {
   return {
     get,
     requests,
+    confirmations,
+    setConfirmation(value) { confirms = value; },
     scheduledTimers,
     async runPoll(nextState) {
       if (nextState !== undefined) {
@@ -127,8 +138,18 @@ function cellAt(boardEl, sq) {
   return boardEl.children.find((el) => el.square === sq);
 }
 
+function assertIdentifiedRequest(request, expected) {
+  const { request_id, ...body } = request;
+  assert.match(request_id, /^[\da-f-]{36}$/);
+  assert.deepEqual(body, expected);
+  return request_id;
+}
+
 async function main() {
   const baseState = {
+    mode: 'physical',
+    revision: 0,
+    history: [],
     sfen: INITIAL_SFEN,
     board: INITIAL_SFEN.split(' ')[0],
     turn: '先手',
@@ -148,7 +169,7 @@ async function main() {
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(
     h.requests.map((r) => r.action),
-    ['usb_ports', 'state']
+    ['state']
   );
 
   const boardEl = h.get('board');
@@ -278,7 +299,335 @@ async function main() {
     assert.ok(!bishopDestinations.includes(dropOnlySq));
   }
   assert.deepEqual(h.requests.slice(beforePromoClicks), []);
+  await screenGame(baseState);
+  await physicalPreparation(baseState);
+  await startPreparedPhysicalGame(baseState);
   console.log('Screen preview UI tests OK');
+}
+
+async function screenGame(baseState) {
+  const initial = { ...baseState, mode: 'screen', revision: 1 };
+  const humanSfen = 'lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2';
+  const replySfen = 'lnsgkgsnl/1r5b1/pppppp1pp/6p2/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL b - 3';
+  const failed = {
+    ...initial, revision: 2, sfen: humanSfen, board: humanSfen.split(' ')[0],
+    history: ['7g7f'], turn: '後手', ai_turn: true, engine_error: '応答がありません',
+  };
+  const finished = {
+    ...initial, revision: 3, sfen: replySfen, board: replySfen.split(' ')[0],
+    history: ['7g7f', '3c3d'], legal_moves: ['7f7e'], legal_count: 1,
+  };
+  let resolvePoll, resolveMove, deferState = false;
+  const h = makeHarness({ ...baseState, auto: { status: 'waiting', image: 'old-image' } }, async (request, _state, update) => {
+    if (request.action === 'reset') {
+      const next = { ...initial, reset_id: request.request_id };
+      update(next);
+      return next;
+    }
+    if (request.action === 'move') {
+      await new Promise((resolve) => { resolveMove = resolve; });
+      update(finished);
+      return finished;
+    }
+    if (request.action === 'state' && deferState) {
+      return new Promise((resolve) => { resolvePoll = resolve; });
+    }
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(h.get('camera').style.display, 'block');
+  assert.equal(h.get('physicalTools').hidden, false);
+  h.get('teaching').open = true;
+  h.get('repairTools').open = true;
+  h.setConfirmation(false);
+  h.get('newGame').onclick({ preventDefault() {} });
+  assert.equal(h.get('gameSetup').hidden, true);
+  h.setConfirmation(true);
+  h.get('newGame').onclick({ preventDefault() {} });
+  assert.equal(h.confirmations.length, 2);
+  assert.equal(h.get('gameSetup').hidden, false);
+  h.get('mode').value = 'screen';
+  await h.get('mode').onchange();
+  assert.deepEqual(h.requests.map((r) => r.action), ['state']);
+  await h.get('start').onclick();
+  assertIdentifiedRequest(h.requests.at(-1), { action: 'reset', mode: 'screen', ai_side: 'white', expected_revision: 0 });
+  assert.equal(h.get('turn').textContent, 'あなたの手番');
+  assert.equal(h.get('modeStatus').textContent, '画面対局');
+  assert.equal(h.get('camera').style.display, 'none');
+  assert.equal(h.get('cameraSetup').hidden, true);
+  assert.equal(h.get('physicalTools').hidden, true);
+  assert.equal(h.get('teaching').open, false);
+  assert.equal(h.get('repairTools').open, false);
+  assert.equal(h.get('historyPanel').hidden, false);
+  assert.deepEqual(h.get('history').children, []);
+  assert.equal(h.get('gameSetup').hidden, true);
+
+  const board = h.get('board');
+  const before = h.requests.length;
+  cellAt(board, '7g').onclick();
+  assert.deepEqual(cellsWithClass(board, 'selected'), ['7g']);
+  assert.deepEqual(cellsWithClass(board, 'destination'), ['7f']);
+  assert.deepEqual(h.requests.slice(before), []);
+  await h.runPoll(initial);
+  assert.deepEqual(cellsWithClass(board, 'selected'), ['7g']);
+
+  deferState = true;
+  const oldPoll = h.runPoll();
+  const move = cellAt(board, '7f').onclick();
+  cellAt(board, '7f').onclick();
+  assert.deepEqual(h.requests.at(-1), { action: 'move', mode: 'screen', usi: '7g7f', expected_revision: 1 });
+  assert.equal(cellAt(board, '7g').children[0].textContent, '歩');
+  assert.deepEqual(h.get('history').children, []);
+  resolveMove();
+  await move;
+  resolvePoll(initial);
+  await oldPoll;
+  assert.deepEqual(h.requests.slice(before).map((r) => r.action), ['state', 'state', 'move']);
+  assert.deepEqual(cellsWithClass(board, 'selected'), []);
+  assert.deepEqual(h.get('history').children.map((li) => li.textContent), ['先手 7七 → 7六', '後手 3三 → 3四']);
+  assert.equal(cellAt(board, '7g').children.length, 0);
+  assert.equal(cellAt(board, '3c').children.length, 0);
+  assert.equal(cellAt(board, '7f').children[0].textContent, '歩');
+  assert.equal(cellAt(board, '3d').children[0].textContent, '歩');
+  assert.equal(h.get('turn').textContent, 'あなたの手番');
+  cellAt(board, '7f').onclick();
+  assert.deepEqual(cellsWithClass(board, 'destination'), ['7e']);
+
+  const reloaded = makeHarness(finished);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(reloaded.requests, [{ action: 'state' }]);
+  assert.equal(reloaded.get('gameSetup').hidden, true);
+  assert.equal(reloaded.get('turn').textContent, 'あなたの手番');
+  assert.deepEqual(reloaded.get('history').children.map((li) => li.textContent), ['先手 7七 → 7六', '後手 3三 → 3四']);
+  const reloadBoard = reloaded.get('board');
+  cellAt(reloadBoard, '7f').onclick();
+  await reloaded.runPoll({ ...finished, revision: 4 });
+  assert.deepEqual(cellsWithClass(reloadBoard, 'selected'), []);
+
+  let attempts = 0;
+  const problems = makeHarness(failed, (request, _state, update) => {
+    if (request.action === 'suggest') {
+      attempts++;
+      const result = attempts === 1 ? { ...failed, engine_error: '再試行の応答がありません' } : finished;
+      update(result);
+      return result;
+    }
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(problems.get('turn').textContent, 'AI の手番');
+  assert.equal(problems.get('notice').textContent, '応答がありません');
+  assert.equal(problems.get('history').children.length, 1);
+  await problems.runPoll();
+  const retry = problems.get('choices').children[0];
+  assert.equal(retry.textContent, 'AI の応手を再試行');
+  const response = retry.onclick();
+  retry.onclick();
+  await response;
+  assert.deepEqual(problems.requests.map((r) => r.action), ['state', 'state', 'suggest']);
+  const retryFields = { action: 'suggest', mode: 'screen', expected_revision: 2 };
+  const firstRetry = assertIdentifiedRequest(problems.requests.at(-1), retryFields);
+  assert.equal(problems.get('notice').textContent, '再試行の応答がありません');
+  assert.equal(problems.get('history').children.length, 1);
+  await problems.get('choices').children[0].onclick();
+  const nextRetry = assertIdentifiedRequest(problems.requests.at(-1), retryFields);
+  assert.notEqual(firstRetry, nextRetry);
+  assert.equal(problems.get('history').children.length, 2);
+  assert.equal(problems.get('choices').children.length, 0);
+  assert.equal(problems.get('turn').textContent, 'あなたの手番');
+
+  const lost = makeHarness(initial, (request, _state, update) => {
+    if (request.action === 'move') {
+      update(finished);
+      throw new Error('通信が切れました');
+    }
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  cellAt(lost.get('board'), '7g').onclick();
+  await cellAt(lost.get('board'), '7f').onclick();
+  assert.deepEqual(lost.requests.map((r) => r.action), ['state', 'move', 'state']);
+  assert.equal(lost.get('history').children.length, 2);
+  assert.equal(lost.get('turn').textContent, 'あなたの手番');
+
+  const unsupported = makeHarness({
+    ...initial, revision: 8, sfen: PROMO_DROP_SFEN, board: PROMO_DROP_SFEN.split(' ')[0],
+    legal_moves: PROMO_DROP_LEGAL_MOVES,
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  const unsupportedBoard = unsupported.get('board');
+  cellAt(unsupportedBoard, '8h').onclick();
+  assert.deepEqual(cellsWithClass(unsupportedBoard, 'destination'), ['4d', '5e', '6f', '7g']);
+  cellAt(unsupportedBoard, '2b').onclick();
+  cellAt(unsupportedBoard, '5f').onclick();
+  assert.equal(unsupported.requests.length, 1);
+  cellAt(unsupportedBoard, '5c').onclick();
+  assert.ok(cellsWithClass(unsupportedBoard, 'destination').includes('5b'));
+  const forcedSfen = '4k4/8P/9/9/9/9/9/9/4K4 b - 1';
+  await unsupported.runPoll({ ...initial, revision: 9, sfen: forcedSfen, board: forcedSfen.split(' ')[0], legal_moves: ['1b1a+'] });
+  cellAt(unsupportedBoard, '1b').onclick();
+  cellAt(unsupportedBoard, '1a').onclick();
+  assert.deepEqual(cellsWithClass(unsupportedBoard, 'destination'), []);
+  assert.deepEqual(unsupported.requests.map((r) => r.action), ['state', 'state']);
+}
+
+async function physicalPreparation(baseState) {
+  const h = makeHarness(baseState, (request, state, update) => {
+    let next;
+    if (request.action === 'usb_ports') return { ports: [{ device: '/dev/cu.xiao' }, { device: '/dev/cu.xiao2' }] };
+    if (request.action === 'reset') {
+      next = { ...baseState, mode: request.mode, revision: state.revision + 1, reset_id: request.request_id };
+    }
+    if (request.action === 'auto_start') next = { ...state, auto: { status: 'settling' } };
+    if (request.action === 'auto_stop') next = { ...state, auto: { status: 'paused' } };
+    if (next) update(next);
+    return next;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(h.requests.map((r) => r.action), ['state']);
+  h.get('mode').value = 'physical';
+  await h.get('mode').onchange();
+  assert.deepEqual(h.requests.map((r) => r.action), ['state', 'usb_ports']);
+  assert.deepEqual(h.get('usbPort').options.map((option) => option.value), ['/dev/cu.xiao', '/dev/cu.xiao2']);
+  h.get('usbPort').value = '/dev/cu.xiao2';
+  await h.get('start').onclick();
+  assertIdentifiedRequest(h.requests.at(-2), { action: 'reset', mode: 'physical', ai_side: 'white', expected_revision: 0 });
+  assert.deepEqual(h.requests.at(-1), { action: 'auto_start', source: 'usb', value: '/dev/cu.xiao2' });
+  await h.get('stop').onclick();
+  assert.equal(h.get('start').textContent, '自動検知を再開');
+  await h.get('start').onclick();
+  assert.deepEqual(h.requests.slice(-2).map((r) => r.action), ['auto_stop', 'auto_start']);
+
+  const switched = makeHarness({ ...baseState, mode: 'screen', revision: 3 }, (request, state, update) => {
+    if (request.action === 'usb_ports') return { ports: [{ device: '/dev/cu.xiao' }] };
+    if (request.action === 'reset') {
+      const next = { ...baseState, mode: 'physical', revision: state.revision + 1, reset_id: request.request_id };
+      update(next);
+      return next;
+    }
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  switched.get('newGame').onclick({ preventDefault() {} });
+  switched.get('mode').value = 'physical';
+  await switched.get('mode').onchange();
+  assert.deepEqual(switched.requests.map((r) => r.action), ['state']);
+  assert.equal(switched.get('cameraSetup').hidden, true);
+  await switched.get('start').onclick();
+  assert.equal(switched.get('cameraSetup').hidden, false);
+  assert.deepEqual(switched.requests.map((r) => r.action), ['state', 'reset', 'usb_ports']);
+  await switched.get('start').onclick();
+  assert.deepEqual(switched.requests.map((r) => r.action), ['state', 'reset', 'usb_ports', 'auto_start']);
+}
+
+async function startPreparedPhysicalGame(baseState) {
+  const cases = [
+    { loss: 'none', recordOpening: true },
+    { loss: 'reset', recordOpening: true },
+    { loss: 'reset-and-state', recordOpening: true },
+    { loss: 'reset', recordOpening: false },
+    { loss: 'reset-and-state', recordOpening: false },
+    { loss: 'none', recordOpening: true, newGame: true },
+  ];
+  const movedSfen = 'lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2';
+  for (const { loss, recordOpening, newGame } of cases) {
+    let failNextRead = false;
+    let openingCalls = 0;
+    let started;
+    const h = makeHarness({ ...baseState, mode: 'screen', revision: 5 }, (request, state, update) => {
+      if (request.action === 'reset') {
+        openingCalls++;
+        const next = {
+          ...baseState, mode: 'physical', revision: state.revision + 1, reset_id: request.request_id,
+          ai_side: '先手', ai_turn: true, pending: { usi: '7g7f' },
+        };
+        update(next);
+        if (openingCalls === 1 && loss !== 'none') {
+          failNextRead = loss === 'reset-and-state';
+          throw new Error('reset の応答が失われました');
+        }
+        return next;
+      }
+      if (request.action === 'state' && failNextRead) {
+        failNextRead = false;
+        throw new Error('state の応答が失われました');
+      }
+      if (request.action === 'usb_ports') {
+        return { ports: [{ device: '/dev/cu.xiao' }, { device: '/dev/cu.xiao2' }] };
+      }
+      if (request.action === 'confirm_ai') {
+        assert.equal(state.pending.usi, request.usi);
+        assert.equal(request.confirmed, true);
+        const next = {
+          ...state, revision: state.revision + 1, history: ['7g7f'], pending: null,
+          sfen: movedSfen, board: movedSfen.split(' ')[0], turn: '後手', ai_turn: false,
+          legal_moves: ['3c3d'], legal_count: 1,
+        };
+        update(next);
+        return next;
+      }
+      if (request.action === 'auto_start') {
+        started = { ...state, auto: { status: state.ai_turn ? 'robot_blocked' : 'waiting' } };
+        update(started);
+        return started;
+      }
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    h.get('newGame').onclick({ preventDefault() {} });
+    h.get('mode').value = 'physical';
+    h.get('side').value = 'black';
+    await h.get('mode').onchange();
+    await h.get('start').onclick();
+    const preparedId = assertIdentifiedRequest(h.requests[1], {
+      action: 'reset', mode: 'physical', ai_side: 'black', expected_revision: 5,
+    });
+    if (loss === 'reset-and-state') {
+      assert.equal(h.get('cameraSetup').hidden, true);
+      await h.runPoll();
+      h.get('refresh').onclick({ preventDefault() {} });
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    assert.equal(h.get('cameraSetup').hidden, false);
+    assert.equal(h.get('side').value, 'black');
+    assert.deepEqual(h.get('usbPort').options.map((option) => option.value), ['/dev/cu.xiao', '/dev/cu.xiao2']);
+    if (recordOpening) {
+      await h.get('repair').onclick();
+      assert.equal(h.get('aiMove').textContent, '');
+      assert.equal(h.get('turn').textContent, 'あなたの手番');
+    }
+    if (newGame) {
+      assert.equal(h.get('newGame').hidden, false);
+      const requestCount = h.requests.length;
+      h.get('newGame').onclick({ preventDefault() {} });
+      assert.equal(h.requests.length, requestCount);
+    }
+    h.get('usbPort').value = '/dev/cu.xiao2';
+    await h.get('start').onclick();
+    assert.deepEqual(h.requests.map((r) => r.action), [
+      'state', 'reset', ...(loss === 'reset-and-state' ? ['state', 'state'] : loss === 'reset' ? ['state'] : []),
+      'usb_ports', ...(recordOpening ? ['confirm_ai'] : []), ...(newGame ? ['reset'] : []), 'auto_start',
+    ]);
+    assert.deepEqual(h.requests.at(-1), { action: 'auto_start', source: 'usb', value: '/dev/cu.xiao2' });
+    if (newGame) {
+      const freshId = assertIdentifiedRequest(h.requests.at(-2), {
+        action: 'reset', mode: 'physical', ai_side: 'black', expected_revision: 7,
+      });
+      assert.notEqual(freshId, preparedId);
+      assert.equal(started.reset_id, freshId);
+      assert.equal(openingCalls, 2);
+      assert.deepEqual(started.history, []);
+      assert.equal(started.pending.usi, '7g7f');
+      assert.equal(started.turn, '先手');
+    } else {
+      assert.equal(started.reset_id, preparedId);
+      assert.equal(openingCalls, 1);
+      if (recordOpening) {
+        assert.deepEqual(started.history, ['7g7f']);
+        assert.equal(started.pending, null);
+        assert.equal(started.turn, '後手');
+        assert.equal(cellAt(h.get('board'), '7g').children.length, 0);
+        assert.equal(cellAt(h.get('board'), '7f').children[0].textContent, '歩');
+      } else {
+        assert.equal(h.get('aiMove').textContent, 'AI の手：7七 → 7六');
+      }
+    }
+  }
 }
 
 main().catch((e) => {

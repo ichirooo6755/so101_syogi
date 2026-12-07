@@ -9,27 +9,36 @@
 </style>
 </head>
 <body>
-<header><h1>SO-101 将棋</h1><p>あなたが指すと、カメラが手を読み取ります。</p></header>
+<header><h1>SO-101 将棋</h1></header>
 <main>
 <section class="panel">
 <h2>対局</h2>
-<div class="status-label">いまの状態</div><p class="move" id="turn">準備中</p>
+<div class="status-label" id="modeStatus">対局</div><p class="move" id="turn">準備中</p>
 <div class="board" id="board" aria-label="将棋盤"></div>
 <p class="small" id="previewHint">自分の手番に盤上の駒をクリックすると、動かせるマスを確認できます（着手は確定しません）。</p>
 <p class="small" id="lastMove"></p>
-<div id="notice" class="notice">カメラを準備しています。</div>
+<div id="notice" class="notice">対局の状態を確認しています。</div>
 <div class="choices" id="choices"></div>
 <p class="small" id="aiMove"></p>
 <img id="camera" class="camera" alt="カメラ画像">
+<section id="historyPanel" hidden><h2>棋譜</h2><ol id="history" class="small"></ol></section>
 </section>
 <section class="panel">
-<h2>準備して、対局を始める</h2>
+<h2>対局の準備</h2>
+<div id="gameSetup" hidden>
+<label for="mode">対局モード</label><select id="mode"><option value="">選んでください</option><option value="screen">画面対局</option><option value="physical">実盤対局</option></select>
+<label for="side">手番</label><select id="side"><option value="white">あなたが先手</option><option value="black">あなたが後手</option></select>
+<p class="small" id="physicalTransition" hidden>実盤対局の準備を始めると、対局を初期局面に戻します。</p>
+</div>
+<div id="cameraSetup" hidden>
 <p class="small">駒を初期配置にし、手首カメラから盤全体が見えるようにしてください。四隅のマーカーが隠れない位置で使います。</p>
-<label for="side">ロボットの手番</label><select id="side"><option value="white">後手（あなたが先手）</option><option value="black">先手</option></select>
 <label for="cameraSource">カメラ</label><select id="cameraSource"><option value="usb">XIAO（USB）</option><option value="wifi">XIAO（Wi-Fi）</option><option value="mac">Mac カメラ（確認用）</option></select>
-<div id="usbSettings"><label for="usbPort">XIAO の接続先</label><select id="usbPort"><option value="">検索中…</option></select><p class="small"><a href="#" id="refresh">接続先を再検索</a></p></div>
+<div id="usbSettings"><label for="usbPort">XIAO の接続先</label><select id="usbPort"><option value="">接続先を検索してください</option></select><p class="small"><a href="#" id="refresh">接続先を検索</a></p></div>
 <div id="wifiSettings" hidden><label for="wifiUrl">カメラの静止画 URL</label><input id="wifiUrl" placeholder="http://192.168.1.10/capture"></div>
-<div class="actions"><button id="start">対局を始める</button><button id="stop" class="secondary" hidden>自動検知を停止</button></div>
+</div>
+<div class="actions"><button id="start" hidden>対局を始める</button><button id="stop" class="secondary" hidden>自動検知を停止</button></div>
+<p class="small"><a href="#" id="newGame" hidden>新しい対局</a></p>
+<div id="physicalTools" hidden>
 <p class="small">現在、実機による応手は未検証のため停止しています。</p>
 <p class="small hint">カメラが手を読み取れない場合や、成り・打つ駒の種類を画像だけで区別できない場合は、画面に候補を出します。</p>
 <details><summary>マーカーの置き方</summary><p class="small"><a id="markers" target="_blank" rel="noopener">四隅マーカーを印刷</a>（A4・倍率 100%）。黒い正方形は一辺 26 mm です。番号 0・1・2・3 をそれぞれ 9一・1一・1九・9九の外側に置き、盤側の黒い角を盤の格子の角に合わせます。4 枚とも印刷された「UP」を同じ向きにします。</p><p class="small">盤はロボットと人が長辺を挟んで向き合う想定です。マーカーと盤が一緒に動くよう固定してください。</p></details>
@@ -45,13 +54,15 @@
 <div class="actions"><button class="secondary" id="teachBegin">このマスの記録を始める</button><button id="teachCapture" disabled>いまの姿勢を記録</button></div>
 <p class="small" id="teachStatus">マスを選び、記録を始めます。</p><p class="small">記録はこの Mac に保存します。4 姿勢の間の動きは記録せず、自動再生もまだできません。</p>
 </details>
-<details><summary>検証と盤面の修復</summary><p class="small">実機動作はまだ検証できていません。シミュレーションは仮想環境での試行で、実機が駒を動かせる証明にはなりません。</p><button class="secondary" id="simulate">AI の手をシミュレーション</button><p class="small">実盤を人が修復した場合だけ、その状態を記録します。</p><button class="secondary" id="repair">AI の手を実盤に合わせて記録</button><p class="small"><a href="#" id="newGame">新しい対局に戻す</a></p><p class="small" id="diagnostic"></p></details>
+<details id="repairTools"><summary>検証と盤面の修復</summary><p class="small">実機動作はまだ検証できていません。シミュレーションは仮想環境での試行で、実機が駒を動かせる証明にはなりません。</p><button class="secondary" id="simulate">AI の手をシミュレーション</button><p class="small">実盤を人が修復した場合だけ、その状態を記録します。</p><button class="secondary" id="repair">AI の手を実盤に合わせて記録</button><p class="small" id="diagnostic"></p></details>
+</div>
 </section>
 </main>
 <script>
 'use strict';
 const $=s=>document.querySelector(s), token=location.pathname.slice(1);
-let gameStarted=false, busy=false, latest=null, uiError=null, selectedSource=null, lastPreviewKey=null, destinationsBySource=new Map(), previewCanSelect=false;
+let preparingNewGame=false, pendingReset=null, busy=false, requestGeneration=0, latest=null, uiError=null;
+let selectedSource=null, lastPreviewKey=null, destinationsBySource=new Map(), previewCanSelect=false;
 $('#markers').href=location.pathname+'/markers.svg';
 async function api(action, extra={}){const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Token':token},body:JSON.stringify({action,...extra})});const d=await r.json();if(!r.ok)throw Error(d.error||'通信できません');return d}
 function tell(message,warning=false){$('#notice').textContent=message;$('#notice').classList.toggle('warning',warning)}
@@ -59,7 +70,7 @@ function square(s){return s[0]+'一二三四五六七八九'[s.charCodeAt(1)-97]
 function moveName(usi){if(!usi)return '';const pieces={P:'歩',L:'香',N:'桂',S:'銀',G:'金',B:'角',R:'飛'};if(usi[1]==='*')return (pieces[usi[0]]||usi[0])+'を'+square(usi.slice(2,4))+'に打つ';return square(usi.slice(0,2))+' → '+square(usi.slice(2,4))+(usi.endsWith('+')?'（成る）':'')}
 function updatePreviewState(d){
   const canPreview=Boolean(d&&!d.game_over&&!d.ai_turn&&Array.isArray(d.legal_moves));
-  const key=[d?.sfen||d?.board||'',d?.turn||'',d?.ai_side||'',Boolean(d?.ai_turn),Boolean(d?.game_over)].join('|');
+  const key=[d.mode,d.revision,d.sfen,d.turn,d.ai_side,d.ai_turn,d.game_over].join('|');
   if(key!==lastPreviewKey||!canPreview){
     selectedSource=null;
     lastPreviewKey=key;
@@ -70,18 +81,30 @@ function updatePreviewState(d){
   for(const usi of d.legal_moves){
     if(typeof usi!=='string'||usi[1]==='*'||!/^[1-9][a-i][1-9][a-i]\+?$/.test(usi))continue;
     const from=usi.slice(0,2), to=usi.slice(2,4);
-    if(!destinationsBySource.has(from))destinationsBySource.set(from,new Set());
-    destinationsBySource.get(from).add(to);
+    if(!destinationsBySource.has(from))destinationsBySource.set(from,new Map());
+    const destinations=destinationsBySource.get(from);
+    const supported=d.mode!=='screen'||(usi.length===4&&!destinations.has(to));
+    destinations.set(to,supported?usi:null);
+  }
+  if(d.mode==='screen'){
+    for(const [from,destinations] of destinationsBySource){
+      for(const [to,usi] of destinations)if(!usi)destinations.delete(to);
+      if(!destinations.size)destinationsBySource.delete(from);
+    }
   }
   if(selectedSource&&!destinationsBySource.has(selectedSource))selectedSource=null;
 }
 function selectSquare(sq){
-  if(!previewCanSelect)return;
+  if(!previewCanSelect||busy)return;
+  const usi=destinationsBySource.get(selectedSource)?.get(sq);
+  if(latest.mode==='screen'&&usi){
+    return act(()=>requestWithStateSync('move',{mode:'screen',usi,expected_revision:latest.revision}));
+  }
   if(sq===selectedSource){
     selectedSource=null;
   }else if(destinationsBySource.has(sq)){
     selectedSource=sq;
-  }else if(selectedSource&&destinationsBySource.get(selectedSource)?.has(sq)){
+  }else if(usi){
     return;
   }else{
     selectedSource=null;
@@ -89,7 +112,7 @@ function selectSquare(sq){
   renderBoardPreview();
 }
 function renderBoardPreview(){
-  const board=$('#board'), destinations=selectedSource?(destinationsBySource.get(selectedSource)||new Set()):new Set();
+  const board=$('#board'), destinations=destinationsBySource.get(selectedSource);
   for(const el of board.children){
     const sq=el.square, classes=['cell'];
     let previewRole='';
@@ -97,8 +120,9 @@ function renderBoardPreview(){
       if(sq===selectedSource){
         classes.push('selected');
         previewRole='selected';
-      }else if(destinations.has(sq)){
+      }else if(destinations?.has(sq)){
         classes.push('destination');
+        if(latest.mode==='screen')classes.push('selectable');
         previewRole='destination';
       }else if(destinationsBySource.has(sq)){
         classes.push('selectable');
@@ -110,8 +134,10 @@ function renderBoardPreview(){
   }
   const hint=$('#previewHint');
   if(hint){
-    if(latest?.game_over)hint.textContent='対局終了のため、盤上の移動先プレビューは無効です。';
-    else if(latest?.ai_turn)hint.textContent='ロボットの手番中は、盤上の移動先プレビューは無効です。';
+    if(latest?.game_over||latest?.ai_turn)hint.textContent='';
+    else if(latest?.mode==='screen')hint.textContent=selectedSource
+      ? `${square(selectedSource)} の駒を動かすマスを選んでください。`
+      : '盤上の駒を選んでください。打ちと成りの操作は未対応です。';
     else if(selectedSource)hint.textContent=`${square(selectedSource)} の移動先を表示中（同じ駒で解除・別の駒で切替・着手は確定しません）。`;
     else hint.textContent='自分の手番に盤上の駒をクリックすると、動かせるマスを確認できます（着手は確定しません）。';
   }
@@ -151,19 +177,195 @@ function renderBoard(position){
     }
   }
 }
-function render(d){latest=d;updatePreviewState(d);renderTeaching(d.teaching);renderLearned(d.learned_teaching);renderBoard(d.board);renderBoardPreview();const a=d.auto||{}, running=!['idle','paused','finished'].includes(a.status);if(running||a.status==='paused')gameStarted=true;$('#start').textContent=gameStarted?'自動検知を再開':'対局を始める';$('#start').hidden=running;$('#stop').hidden=!running;$('#side').disabled=gameStarted;$('#turn').textContent=d.game_over?'対局終了':(d.ai_turn?'ロボットの手番':'あなたの手番');$('#lastMove').textContent=a.last_human?'あなたの手：'+moveName(a.last_human):'';$('#aiMove').textContent=d.pending?'AI の手：'+moveName(d.pending.usi):d.engine_error?'AI：'+d.engine_error:'';tell(uiError||a.message||'盤とカメラを準備して、対局を始めてください。',Boolean(uiError)||a.status==='robot_blocked'||a.status==='ambiguous'||a.status==='looking');const choices=$('#choices');choices.replaceChildren();const options=a.candidates||[];for(const c of options){const b=document.createElement('button');const canPromote=!c.usi.endsWith('+')&&options.some(x=>x.usi===c.usi+'+');b.textContent=moveName(c.usi)+(canPromote?'（成らない）':'');b.onclick=()=>act(async()=>render(await api('auto_select',{usi:c.usi})));choices.append(b)}if(a.status==='ambiguous'){const retry=document.createElement('button');retry.textContent='候補にない・撮り直す';retry.onclick=()=>act(async()=>render(await api('auto_retry')));choices.append(retry)}for(const c of d.pending?.teach_suggestions||[]){const b=document.createElement('button');b.textContent=square(c.square)+'の'+(c.operation==='pick'?'つかみ方':'置き方')+'を教える';b.onclick=()=>act(async()=>{render(await api('auto_stop'));$('#teachSquare').value=c.square;$('#teachOperation').value=c.operation;$('#teaching').open=true;await findTeachingUSB();$('#teaching').scrollIntoView({behavior:'smooth',block:'start'})});choices.append(b)}if(d.pending&&d.pending.reach&&d.pending.reach!=='ok'){const b=document.createElement('button');b.textContent='この手は人が置いて記録';b.onclick=()=>act(async()=>{if(!confirm('表示された AI の手を実盤に反映し、持ち駒も確認しましたか？'))return;render(await api('confirm_ai',{usi:d.pending.usi,confirmed:true}))});choices.append(b)}if(a.image){$('#camera').src='data:image/jpeg;base64,'+a.image;$('#camera').style.display='block'}const sim=d.simulation||{};$('#diagnostic').textContent=sim.status==='running'?'シミュレーション中…':sim.status==='finished'?'シミュレーション：'+(sim.result?.success?'仮条件で成功':'仮条件で未完了')+'（実機は未検証）':sim.status==='error'?'シミュレーション：'+sim.error:'';}
+function renderControls(){
+  const screen=latest.mode==='screen', status=latest.auto?.status||'idle';
+  const setup=preparingNewGame||(!screen&&status==='idle');
+  const resume=!screen&&!setup&&status==='paused';
+  const mode=$('#mode').value;
+  const switchingToPhysical=setup&&screen&&mode==='physical';
+  $('#gameSetup').hidden=!setup;
+  $('#physicalTransition').hidden=!switchingToPhysical;
+  $('#cameraSetup').hidden=screen||!(resume||(setup&&mode==='physical'));
+  $('#physicalTools').hidden=screen;
+  $('#start').hidden=!setup&&!resume;
+  $('#start').disabled=setup&&!mode;
+  $('#start').textContent=resume?'自動検知を再開':switchingToPhysical?'実盤対局の準備を始める':'対局を始める';
+  $('#stop').hidden=screen||['idle','paused','finished'].includes(status);
+  $('#newGame').hidden=preparingNewGame||(setup&&!latest.reset_id);
+}
+function render(d){
+  if(latest&&d.revision<latest.revision)return;
+  if(pendingReset){
+    if(d.reset_id===pendingReset.request_id){
+      $('#mode').value=pendingReset.mode;
+      $('#side').value=pendingReset.ai_side;
+      preparingNewGame=false;
+      pendingReset=null;
+    }else if(d.revision>pendingReset.expected_revision){
+      pendingReset=null;
+    }
+  }
+  if(!latest||(!preparingNewGame&&d.mode==='physical'&&d.auto?.status!=='idle')){
+    $('#side').value=d.ai_side==='先手'?'black':'white';
+  }
+  latest=d;
+  const screen=d.mode==='screen';
+  renderControls();
+  updatePreviewState(d);
+  renderBoard(d.board);
+  renderBoardPreview();
+  $('#modeStatus').textContent=screen?'画面対局':'実盤対局';
+  $('#turn').textContent=d.game_over?'対局終了':d.ai_turn?(screen?'AI の手番':'ロボットの手番'):'あなたの手番';
+  const camera=$('#camera'), image=screen?null:d.auto?.image;
+  if(image)camera.src='data:image/jpeg;base64,'+image;
+  else camera.removeAttribute?.('src');
+  camera.style.display=image?'block':'none';
+  const choices=$('#choices');
+  choices.replaceChildren();
+  $('#historyPanel').hidden=!screen;
+  $('#history').replaceChildren();
+  if(screen)renderScreen(d,choices);
+  else renderPhysical(d,choices);
+}
+function renderScreen(d,choices){
+  $('#teaching').open=false;
+  $('#repairTools').open=false;
+  $('#lastMove').textContent='';
+  $('#aiMove').textContent='';
+  const history=$('#history');
+  for(const [index,usi] of d.history.entries()){
+    const entry=document.createElement('li');
+    entry.textContent=(index%2===0?'先手 ':'後手 ')+moveName(usi);
+    history.append(entry);
+  }
+  tell(uiError||d.engine_error||(d.game_over?'対局が終わりました。':d.ai_turn?'AI の応手を待っています。':'盤上の駒を選び、光ったマスをクリックしてください。'),
+       Boolean(uiError||d.engine_error));
+  if(d.ai_turn&&!d.game_over&&d.engine_error){
+    const retry=document.createElement('button');
+    retry.textContent='AI の応手を再試行';
+    retry.onclick=()=>act(()=>requestWithStateSync('suggest',{
+      mode:'screen',expected_revision:d.revision,request_id:crypto.randomUUID()
+    }));
+    choices.append(retry);
+  }
+}
+function renderPhysical(d,choices){
+  const a=d.auto||{}, options=a.candidates||[];
+  renderTeaching(d.teaching);
+  renderLearned(d.learned_teaching);
+  $('#lastMove').textContent=a.last_human?'あなたの手：'+moveName(a.last_human):'';
+  $('#aiMove').textContent=d.pending?'AI の手：'+moveName(d.pending.usi):d.engine_error?'AI：'+d.engine_error:'';
+  tell(uiError||a.message||'盤とカメラを準備して、対局を始めてください。',
+       Boolean(uiError)||['robot_blocked','ambiguous','looking'].includes(a.status));
+  for(const c of options){
+    const b=document.createElement('button');
+    const canPromote=!c.usi.endsWith('+')&&options.some(x=>x.usi===c.usi+'+');
+    b.textContent=moveName(c.usi)+(canPromote?'（成らない）':'');
+    b.onclick=()=>act(async()=>render(await api('auto_select',{usi:c.usi})));
+    choices.append(b);
+  }
+  if(a.status==='ambiguous'){
+    const retry=document.createElement('button');
+    retry.textContent='候補にない・撮り直す';
+    retry.onclick=()=>act(async()=>render(await api('auto_retry')));
+    choices.append(retry);
+  }
+  for(const c of d.pending?.teach_suggestions||[]){
+    const b=document.createElement('button');
+    b.textContent=square(c.square)+'の'+(c.operation==='pick'?'つかみ方':'置き方')+'を教える';
+    b.onclick=()=>act(async()=>{
+      render(await api('auto_stop'));
+      $('#teachSquare').value=c.square;
+      $('#teachOperation').value=c.operation;
+      $('#teaching').open=true;
+      await findTeachingUSB();
+      $('#teaching').scrollIntoView({behavior:'smooth',block:'start'});
+    });
+    choices.append(b);
+  }
+  if(d.pending&&d.pending.reach&&d.pending.reach!=='ok'){
+    const b=document.createElement('button');
+    b.textContent='この手は人が置いて記録';
+    b.onclick=()=>act(async()=>{
+      if(!confirm('表示された AI の手を実盤に反映し、持ち駒も確認しましたか？'))return;
+      render(await api('confirm_ai',{usi:d.pending.usi,confirmed:true}));
+    });
+    choices.append(b);
+  }
+  const sim=d.simulation||{};
+  $('#diagnostic').textContent=sim.status==='running'?'シミュレーション中…':sim.status==='finished'?'シミュレーション：'+(sim.result?.success?'仮条件で成功':'仮条件で未完了')+'（実機は未検証）':sim.status==='error'?'シミュレーション：'+sim.error:'';
+}
 function renderTeaching(t){const active=t&&t.status==='recording',changed=active&&(t.mode!=='leader'||t.operation!==$('#teachOperation').value||t.square!==$('#teachSquare').value||t.side!==$('#side').value);$('#teachCapture').disabled=!active||changed;$('#teachStatus').textContent=!t||t.status==='idle'?'マスを選び、記録を始めます。':changed?'マスや動きを変えた場合は、記録を始め直してください。':t.status==='recorded_unverified'?`${square(t.square)} の 4 姿勢を保存しました。実機経路は未検証です。`:`${square(t.square)}：${t.recorded+1}/${t.total} ${t.next}`}
 function renderLearned(info){const list=$('#learnedChoices');list.replaceChildren();const candidates=info?.side===$('#side').value?info.candidates||[]:[];$('#learnedHint').textContent=candidates.length?'学習モデルの仮想試行で失敗した候補（実盤は未検証）：':'現在の設定と一致する学習試行の候補はありません。';for(const c of candidates){const b=document.createElement('button');b.textContent=square(c.square)+'の'+(c.operation==='pick'?'つかみ':'置き');b.onclick=()=>act(async()=>{if(latest?.auto?.status!=='idle'&&latest?.auto?.status!=='paused')render(await api('auto_stop'));$('#teachSquare').value=c.square;$('#teachOperation').value=c.operation;renderTeaching(latest?.teaching)});list.append(b)}}
-async function act(fn){if(busy)return;busy=true;uiError=null;try{await fn()}catch(e){uiError=e.message;tell(uiError,true);if($('#teaching').open)$('#teachStatus').textContent=e.message}finally{busy=false}}
+async function act(fn){
+  if(busy)return;
+  busy=true;
+  requestGeneration++;
+  uiError=null;
+  try{await fn()}
+  catch(e){uiError=e.message;tell(uiError,true);if($('#teaching').open)$('#teachStatus').textContent=e.message}
+  finally{busy=false}
+}
+async function requestWithStateSync(action,params){
+  try{
+    render(await api(action,params));
+  }catch(e){
+    // The operation may have succeeded before the connection dropped.
+    const current=await api('state').catch(()=>null);
+    if(current)render(current);
+    throw e;
+  }
+}
+async function resetGame(mode,ai_side){
+  if(!pendingReset||pendingReset.mode!==mode||pendingReset.ai_side!==ai_side){
+    pendingReset={mode,ai_side,expected_revision:latest.revision,request_id:crypto.randomUUID()};
+  }
+  const request=pendingReset;
+  try{await requestWithStateSync('reset',request)}
+  catch(e){if(latest.reset_id!==request.request_id)throw e}
+}
 async function findUSB(){const d=await api('usb_ports'),el=$('#usbPort'),old=el.value;el.replaceChildren();if(!d.ports.length){const o=document.createElement('option');o.value='';o.textContent='XIAO が見つかりません';el.append(o)}else for(const p of d.ports){const o=document.createElement('option');o.value=p.device;o.textContent=p.device;el.append(o)}if([...el.options].some(o=>o.value===old))el.value=old}
 $('#refresh').onclick=e=>{e.preventDefault();act(findUSB)};
-$('#cameraSource').onchange=()=>{$('#usbSettings').hidden=$('#cameraSource').value!=='usb';$('#wifiSettings').hidden=$('#cameraSource').value!=='wifi'};
-$('#start').onclick=()=>act(async()=>{if(!gameStarted){await api('reset',{ai_side:$('#side').value});gameStarted=true}const source=$('#cameraSource').value,value=source==='usb'?$('#usbPort').value:source==='wifi'?$('#wifiUrl').value:'';render(await api('auto_start',{source,value}))});
+$('#cameraSource').onchange=()=>{
+  const source=$('#cameraSource').value;
+  $('#usbSettings').hidden=source!=='usb';
+  $('#wifiSettings').hidden=source!=='wifi';
+  if(source==='usb'&&!$('#cameraSetup').hidden)return act(findUSB);
+};
+$('#mode').onchange=()=>{
+  if(!latest)return;
+  renderControls();
+  if(!$('#cameraSetup').hidden&&$('#cameraSource').value==='usb')return act(findUSB);
+};
+$('#start').onclick=()=>act(async()=>{
+  if(!latest||$('#start').hidden||$('#start').disabled)return;
+  const setup=!$('#gameSetup').hidden, mode=setup?$('#mode').value:'physical', ai_side=$('#side').value;
+  if(mode==='screen'){
+    await resetGame(mode,ai_side);
+    return;
+  }
+  const source=$('#cameraSource').value;
+  if(latest.mode==='screen'){
+    await resetGame(mode,ai_side);
+    if(latest.mode!==mode)return;
+    if(source==='usb')await findUSB();
+    return;
+  }
+  const value=source==='usb'?$('#usbPort').value:source==='wifi'?$('#wifiUrl').value:'';
+  if(source==='usb'&&!value)throw Error('XIAO カメラの USB を選択してください');
+  if(source==='wifi'&&!value)throw Error('カメラの静止画 URL を入力してください');
+  // The reset receipt survives recording an opening move during camera setup.
+  const preparedBoard=Boolean(latest.reset_id)||(latest.revision>0&&latest.history.length===0);
+  const alreadyReset=!preparingNewGame&&latest.auto?.status==='idle'&&preparedBoard
+    &&latest.ai_side===(ai_side==='black'?'先手':'後手');
+  if(setup&&!alreadyReset)await resetGame(mode,ai_side);
+  render(await api('auto_start',{source,value}));
+});
 $('#stop').onclick=()=>act(async()=>render(await api('auto_stop')));
 $('#simulate').onclick=()=>act(async()=>render(await api('simulate_ai')));
 for(let rank=0;rank<9;rank++)for(let file=9;file>=1;file--){const o=document.createElement('option');o.value=file+'abcdefghi'[rank];o.textContent=file+'一二三四五六七八九'[rank];$('#teachSquare').append(o)}
 async function findTeachingUSB(){const d=await api('teaching_ports');for(const id of ['teachFollower','teachLeader']){const el=$('#'+id),old=el.value;el.replaceChildren();const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent=d.ports.length?'選んでください':'アームが見つかりません';el.append(placeholder);for(const p of d.ports){const o=document.createElement('option');o.value=p.device;o.textContent=p.description+'（'+p.device+'）';el.append(o)}if([...el.options].some(o=>o.value===old))el.value=old}}
-$('#teaching').ontoggle=()=>{if($('#teaching').open)act(findTeachingUSB)};
+$('#teaching').ontoggle=()=>{if($('#teaching').open&&latest?.mode!=='screen')act(findTeachingUSB)};
 $('#teachRefresh').onclick=e=>{e.preventDefault();act(findTeachingUSB)};
 $('#teachOperation').onchange=()=>renderTeaching(latest?.teaching);
 $('#teachSquare').onchange=()=>renderTeaching(latest?.teaching);
@@ -171,8 +373,26 @@ $('#side').onchange=()=>{renderLearned(latest?.learned_teaching);renderTeaching(
 $('#teachBegin').onclick=()=>act(async()=>render(await api('teach_begin',{square:$('#teachSquare').value,side:$('#side').value,mode:'leader',operation:$('#teachOperation').value})));
 $('#teachCapture').onclick=()=>act(async()=>{if(!latest?.teaching?.id)throw Error('先に記録を始めてください');render(await api('teach_capture',{id:latest.teaching.id,follower_port:$('#teachFollower').value,leader_port:$('#teachLeader').value}))});
 $('#repair').onclick=()=>act(async()=>{if(!latest?.pending)throw Error('記録する AI の手がありません');if(!confirm('表示された AI の手を実盤に反映し、持ち駒も確認しましたか？'))return;render(await api('confirm_ai',{usi:latest.pending.usi,confirmed:true}))});
-$('#newGame').onclick=e=>{e.preventDefault();act(async()=>{if(!confirm('初期局面に戻しますか？'))return;render(await api('reset',{ai_side:$('#side').value}));gameStarted=false;$('#side').disabled=false;$('#start').textContent='対局を始める'})};
-async function poll(){if(!busy){try{render(await api('state'))}catch(e){tell('接続が切れました：'+e.message,true)}}setTimeout(poll,2000)}
-findUSB().catch(e=>tell(e.message,true));poll();
+$('#newGame').onclick=e=>{
+  e.preventDefault();
+  if(busy||!latest||!confirm('新しい対局の準備をしますか？ 開始すると初期局面に戻ります。'))return;
+  preparingNewGame=true;
+  $('#mode').value=latest.mode;
+  $('#side').value=latest.ai_side==='先手'?'black':'white';
+  renderControls();
+};
+async function poll(){
+  if(!busy){
+    const generation=requestGeneration;
+    try{
+      const d=await api('state');
+      if(!busy&&generation===requestGeneration)render(d);
+    }catch(e){
+      if(!busy&&generation===requestGeneration)tell('接続が切れました：'+e.message,true);
+    }
+  }
+  setTimeout(poll,2000);
+}
+poll();
 </script>
 </body></html>
