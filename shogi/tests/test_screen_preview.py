@@ -206,7 +206,7 @@ class ScreenPreviewStateTests(unittest.TestCase):
         _, initial = self.post('reset', mode='screen')
         revision = initial['revision']
         with patch.object(server, 'engine_move') as engine:
-            for usi in ('7g7e', '3c3d', 'P*5f', '7g7f+', 1234):
+            for usi in ('7g7e', '3c3d', 'P*5f', '7g7f+', '8h2b++', '7G7F', ' 7g7f', '', 1234, None):
                 with self.subTest(usi=usi):
                     self.assert_rejected('move', mode='screen', usi=usi, expected_revision=revision)
             for invalid in ({}, {'expected_revision': revision}, {'mode': 'physical', 'expected_revision': revision},
@@ -220,16 +220,137 @@ class ScreenPreviewStateTests(unittest.TestCase):
             server.board = self.played_board(PROMO_DROP_MOVES)
             data = self.post_state()
             self.assertTrue({'8h2b', '8h2b+', 'P*5f'}.issubset(data['legal_moves']))
-            for usi in ('8h2b', '8h2b+', 'P*5f'):
-                self.assert_rejected('move', mode='screen', usi=usi, expected_revision=revision)
+            self.assert_rejected('move', mode='screen', usi='P*5f', expected_revision=revision)
 
             server.board = shogi.Board('4k4/8P/9/9/9/9/9/9/4K4 b - 1')
             data = self.post_state()
             self.assertIn('1b1a+', data['legal_moves'])
             self.assertNotIn('1b1a', data['legal_moves'])
-            for usi in ('1b1a', '1b1a+'):
-                self.assert_rejected('move', mode='screen', usi=usi, expected_revision=revision)
+            self.assert_rejected('move', mode='screen', usi='1b1a', expected_revision=revision)
+
+            server.board = shogi.Board('4k4/9/9/9/9/9/9/8p/4K4 w - 1')
+            server.ai_side = shogi.BLACK
+            data = self.post_state()
+            self.assertIn('1h1i+', data['legal_moves'])
+            self.assertNotIn('1h1i', data['legal_moves'])
+            self.assert_rejected('move', mode='screen', usi='1h1i', expected_revision=revision)
             engine.assert_not_called()
+
+    def _prepare_bishop_promotion_game(self):
+        _, initial = self.post('reset', mode='screen', ai_side='white')
+        with patch.object(server, 'engine_move', return_value='3c3d'):
+            status, opened = self.post('move', mode='screen', usi='7g7f', expected_revision=initial['revision'])
+        self.assertEqual(status, 200)
+        self.assertEqual(opened['history'], ['7g7f', '3c3d'])
+        return opened
+
+    def test_screen_optional_promotion_and_non_promotion_accept_explicit_usi(self):
+        cases = [
+            ('8h2b+', 'lnsgkgsnl/1r5+B1/p1pppp1pp/1p4p2/9/2P6/PP1PPPPPP/7R1/LNSGKGSNL b B 5'),
+            ('8h2b', 'lnsgkgsnl/1r5B1/p1pppp1pp/1p4p2/9/2P6/PP1PPPPPP/7R1/LNSGKGSNL b B 5'),
+        ]
+        for chosen, final_sfen in cases:
+            with self.subTest(chosen=chosen):
+                opened = self._prepare_bishop_promotion_game()
+                after_human = self.played_board(['7g7f', '3c3d', chosen])
+                history = ['7g7f', '3c3d', chosen, '8c8d']
+                expected = self.played_board(history)
+                self.assertEqual(expected.sfen(), final_sfen)
+                self.assertEqual(expected.pieces_in_hand[shogi.BLACK][shogi.BISHOP], 1)
+
+                def respond():
+                    self.assertEqual(server.board.sfen(), after_human.sfen())
+                    self.assertEqual(server.board.turn, shogi.WHITE)
+                    return '8c8d'
+
+                with patch.object(server, 'engine_move', side_effect=respond) as engine:
+                    status, result = self.post('move', mode='screen', usi=chosen, expected_revision=opened['revision'])
+                    self.assertEqual(status, 200)
+                    self.assert_position(result, expected, history, opened['revision'] + 2)
+                    self.assertEqual(result['sfen'], final_sfen)
+                    self.assertEqual(result['turn'], '先手')
+                    self.assertFalse(result['ai_turn'])
+                    self.assertIsNone(result['engine_error'])
+                    self.assertEqual(self.post_state(), result)
+                    engine.assert_called_once_with()
+
+    def test_screen_forced_promotion_for_black_and_white(self):
+        cases = [
+            ('white', shogi.WHITE, '4k4/8P/9/9/9/9/9/9/4K4 b - 1', '1b1a', '1b1a+', '5a4a',
+             '5k2+P/9/9/9/9/9/9/9/4K4 b - 3', '先手'),
+            ('black', shogi.BLACK, '4k4/9/9/9/9/9/9/8p/4K4 w - 1', '1h1i', '1h1i+', '5i4i',
+             '4k4/9/9/9/9/9/9/9/5K2+p w - 3', '後手'),
+        ]
+        for ai_side_name, ai_side, start_sfen, unpromoted, promoted, reply, final_sfen, turn_label in cases:
+            with self.subTest(turn=turn_label):
+                with patch.object(server, 'engine_move'):
+                    _, initial = self.post('reset', mode='screen', ai_side=ai_side_name)
+                server.board = shogi.Board(start_sfen)
+                server.ai_side = ai_side
+                revision = initial['revision']
+                after_human = self.played_board([promoted], shogi.Board(start_sfen))
+                expected = self.played_board([promoted, reply], shogi.Board(start_sfen))
+                self.assertEqual(expected.sfen(), final_sfen)
+
+                def respond():
+                    self.assertEqual(server.board.sfen(), after_human.sfen())
+                    return reply
+
+                with patch.object(server, 'engine_move', side_effect=respond) as engine:
+                    self.assert_rejected('move', mode='screen', usi=unpromoted, expected_revision=revision)
+                    engine.assert_not_called()
+                    status, result = self.post('move', mode='screen', usi=promoted, expected_revision=revision)
+                    self.assertEqual(status, 200)
+                    self.assert_position(result, expected, [promoted, reply], revision + 2)
+                    self.assertEqual(result['sfen'], final_sfen)
+                    self.assertEqual(result['turn'], turn_label)
+                    self.assertFalse(result['ai_turn'])
+                    self.assertEqual(self.post_state(), result)
+                    engine.assert_called_once_with()
+
+    def test_screen_concurrent_promotion_pair_commits_only_one_move(self):
+        opened = self._prepare_bishop_promotion_game()
+        revision = opened['revision']
+        start = threading.Barrier(2, timeout=3)
+
+        def submit(usi):
+            start.wait()
+            return self.post('move', mode='screen', usi=usi, expected_revision=revision)
+
+        with patch.object(server, 'engine_move', return_value='8c8d') as engine, \
+             ThreadPoolExecutor(max_workers=2) as pool:
+            first, second = pool.submit(submit, '8h2b+'), pool.submit(submit, '8h2b')
+            statuses = sorted([first.result()[0], second.result()[0]])
+            self.assertEqual(statuses, [200, 400])
+            engine.assert_called_once_with()
+        current = self.post_state()
+        self.assertEqual(len(current['history']), 4)
+        self.assertIn(current['history'][2], ('8h2b+', '8h2b'))
+        self.assertEqual(current['history'][:2] + [current['history'][3]], ['7g7f', '3c3d', '8c8d'])
+        self.assert_position(current, self.played_board(current['history']), current['history'], revision + 2)
+
+    def test_screen_promotion_ai_failure_and_suggest_retry(self):
+        for chosen in ('8h2b+', '8h2b'):
+            with self.subTest(chosen=chosen):
+                opened = self._prepare_bishop_promotion_game()
+                revision = opened['revision']
+                with patch.object(server, 'engine_move', side_effect=[TimeoutError('応答がありません'), '8c8d']) as engine:
+                    status, failed = self.post('move', mode='screen', usi=chosen, expected_revision=revision)
+                    self.assertEqual(status, 200)
+                    self.assert_position(failed, self.played_board(['7g7f', '3c3d', chosen]),
+                                         ['7g7f', '3c3d', chosen], revision + 1)
+                    self.assertTrue(failed['ai_turn'])
+                    self.assertIn('応答がありません', failed['engine_error'])
+                    self.assert_rejected('move', mode='screen', usi='8c8d', expected_revision=revision + 1)
+                    self.assert_rejected('suggest', mode='screen', expected_revision=revision)
+
+                    status, retried = self.post('suggest', mode='screen', expected_revision=revision + 1,
+                                                request_id=f'retry-{chosen}')
+                    self.assertEqual(status, 200)
+                    history = ['7g7f', '3c3d', chosen, '8c8d']
+                    self.assert_position(retried, self.played_board(history), history, revision + 2)
+                    self.assertIsNone(retried['engine_error'])
+                    self.assertEqual(engine.call_count, 2)
 
     def test_human_can_capture_with_an_already_promoted_piece(self):
         self.post('reset', mode='screen')

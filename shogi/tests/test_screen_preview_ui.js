@@ -7,8 +7,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 class Element {
-  constructor(tag = 'div') {
+  constructor(tag = 'div', ownerDoc = null) {
     this.tag = tag;
+    this.ownerDoc = ownerDoc;
     this.children = [];
     this.value = '';
     this.hidden = false;
@@ -20,11 +21,20 @@ class Element {
     this.style = {};
     this.classList = { toggle() {} };
   }
+  focus() {
+    if (this.ownerDoc) this.ownerDoc.activeElement = this;
+  }
   append(child) {
     this.children.push(child);
     if (this.tag === 'select' && this.children.length === 1) this.value = child.value;
   }
   replaceChildren(...children) {
+    if (this.ownerDoc) {
+      const active = this.ownerDoc.activeElement;
+      if (this.children.includes(active) && !children.includes(active)) {
+        this.ownerDoc.activeElement = this.ownerDoc.body;
+      }
+    }
     this.children = [...children];
     if (this.tag === 'select') this.value = children[0]?.value || '';
   }
@@ -66,10 +76,12 @@ const PROMO_DROP_LEGAL_MOVES = [
 
 function makeHarness(initialState, respond) {
   let state = JSON.parse(JSON.stringify(initialState));
+  const doc = { body: new Element('body') };
+  doc.activeElement = doc.body;
   const elements = new Map();
   const selects = new Set(['mode', 'side', 'cameraSource', 'usbPort', 'teachSquare', 'teachOperation', 'teachFollower', 'teachLeader']);
   const get = (id) => {
-    if (!elements.has(id)) elements.set(id, new Element(selects.has(id) ? 'select' : 'div'));
+    if (!elements.has(id)) elements.set(id, new Element(selects.has(id) ? 'select' : 'div', doc));
     return elements.get(id);
   };
   get('side').value = 'white';
@@ -83,8 +95,10 @@ function makeHarness(initialState, respond) {
   const context = {
     crypto: webcrypto,
     document: {
+      get activeElement() { return doc.activeElement; },
+      body: doc.body,
       querySelector: (s) => get(s.slice(1)),
-      createElement: (tag) => new Element(tag),
+      createElement: (tag) => new Element(tag, doc),
     },
     location: { pathname: '/test-token' },
     confirm: (message) => {
@@ -110,6 +124,7 @@ function makeHarness(initialState, respond) {
   vm.runInContext(script, context);
   return {
     get,
+    document: doc,
     requests,
     confirmations,
     setConfirmation(value) { confirms = value; },
@@ -447,25 +462,332 @@ async function screenGame(baseState) {
   assert.equal(lost.get('history').children.length, 2);
   assert.equal(lost.get('turn').textContent, 'あなたの手番');
 
-  const unsupported = makeHarness({
+  const dropOnly = makeHarness({
     ...initial, revision: 8, sfen: PROMO_DROP_SFEN, board: PROMO_DROP_SFEN.split(' ')[0],
     legal_moves: PROMO_DROP_LEGAL_MOVES,
   });
   await new Promise((resolve) => setImmediate(resolve));
-  const unsupportedBoard = unsupported.get('board');
-  cellAt(unsupportedBoard, '8h').onclick();
-  assert.deepEqual(cellsWithClass(unsupportedBoard, 'destination'), ['4d', '5e', '6f', '7g']);
-  cellAt(unsupportedBoard, '2b').onclick();
-  cellAt(unsupportedBoard, '5f').onclick();
-  assert.equal(unsupported.requests.length, 1);
-  cellAt(unsupportedBoard, '5c').onclick();
-  assert.ok(cellsWithClass(unsupportedBoard, 'destination').includes('5b'));
-  const forcedSfen = '4k4/8P/9/9/9/9/9/9/4K4 b - 1';
-  await unsupported.runPoll({ ...initial, revision: 9, sfen: forcedSfen, board: forcedSfen.split(' ')[0], legal_moves: ['1b1a+'] });
-  cellAt(unsupportedBoard, '1b').onclick();
-  cellAt(unsupportedBoard, '1a').onclick();
-  assert.deepEqual(cellsWithClass(unsupportedBoard, 'destination'), []);
-  assert.deepEqual(unsupported.requests.map((r) => r.action), ['state', 'state']);
+  const dropBoard = dropOnly.get('board');
+  cellAt(dropBoard, '8h').onclick();
+  assert.deepEqual(cellsWithClass(dropBoard, 'destination'), ['2b', '3c', '4d', '5e', '6f', '7g']);
+  cellAt(dropBoard, '5f').onclick();
+  assert.deepEqual(cellsWithClass(dropBoard, 'selected'), []);
+  assert.equal(dropOnly.requests.length, 1);
+  cellAt(dropBoard, '5c').onclick();
+  assert.ok(cellsWithClass(dropBoard, 'destination').includes('5b'));
+  assert.deepEqual(dropOnly.requests.map((r) => r.action), ['state']);
+
+  await screenPromotionFlows(baseState, initial);
+}
+
+async function screenPromotionFlows(baseState, initial) {
+  const beforeBishopSfen = 'lnsgkgsnl/1r5b1/pppppp1pp/6p2/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL b - 3';
+  const promotedFinalSfen = 'lnsgkgsnl/1r5+B1/p1pppp1pp/1p4p2/9/2P6/PP1PPPPPP/7R1/LNSGKGSNL b B 5';
+  const unpromotedFinalSfen = 'lnsgkgsnl/1r5B1/p1pppp1pp/1p4p2/9/2P6/PP1PPPPPP/7R1/LNSGKGSNL b B 5';
+  const baseLegalMoves = ['7f7e', '8h2b', '8h2b+', '8h3c', '8h3c+', '8h4d'];
+  const reversedLegalMoves = ['7f7e', '8h2b+', '8h2b', '8h3c+', '8h3c', '8h4d'];
+
+  for (const { chosen, legalMoves, replySfen, expectedPiece, expectedHistory } of [
+    {
+      chosen: '8h2b+',
+      legalMoves: baseLegalMoves,
+      replySfen: promotedFinalSfen,
+      expectedPiece: '馬',
+      expectedHistory: '先手 8八 → 2二（成る）',
+    },
+    {
+      chosen: '8h2b',
+      legalMoves: reversedLegalMoves,
+      replySfen: unpromotedFinalSfen,
+      expectedPiece: '角',
+      expectedHistory: '先手 8八 → 2二',
+    },
+  ]) {
+    const startState = {
+      ...initial,
+      revision: 3,
+      sfen: beforeBishopSfen,
+      board: beforeBishopSfen.split(' ')[0],
+      history: ['7g7f', '3c3d'],
+      legal_moves: legalMoves,
+      legal_count: legalMoves.length,
+    };
+    const afterReply = {
+      ...startState,
+      revision: 5,
+      sfen: replySfen,
+      board: replySfen.split(' ')[0],
+      history: ['7g7f', '3c3d', chosen, '8c8d'],
+      legal_moves: ['7f7e'],
+      legal_count: 1,
+    };
+    let resolveMove, resolveDelayedPoll, deferPoll = false;
+    const h = makeHarness(startState, (request, _state, update) => {
+      if (request.action === 'move') {
+        return new Promise((resolve) => {
+          resolveMove = () => {
+            update(afterReply);
+            resolve(afterReply);
+          };
+        });
+      }
+      if (request.action === 'state' && deferPoll) {
+        return new Promise((resolve) => { resolveDelayedPoll = resolve; });
+      }
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    const board = h.get('board');
+    assert.ok(!h.get('previewHint').textContent.includes('成りの操作は未対応'));
+    assert.ok(h.get('previewHint').textContent.includes('持ち駒の打ちは未対応'));
+
+    cellAt(board, '8h').onclick();
+    assert.deepEqual(cellsWithClass(board, 'destination'), ['2b', '3c', '4d']);
+    cellAt(board, '2b').onclick();
+    assert.deepEqual(h.requests.map((r) => r.action), ['state']);
+    assert.equal(h.get('history').children.length, 2);
+    assert.equal(cellAt(board, '8h').children[0].textContent, '角');
+    assert.deepEqual(
+      h.get('choices').children.map((b) => b.textContent),
+      ['成る', '成らない', '戻る']
+    );
+
+    const prePollPromote = h.get('choices').children[0];
+    const prePollDecline = h.get('choices').children[1];
+    const prePollCancel = h.get('choices').children[2];
+    const focusTarget = chosen.endsWith('+') ? prePollPromote : prePollDecline;
+    focusTarget.focus();
+    assert.equal(h.document.activeElement, focusTarget);
+    await h.runPoll(startState);
+    assert.deepEqual(cellsWithClass(board, 'selected'), ['8h']);
+    assert.deepEqual(
+      h.get('choices').children.map((b) => b.textContent),
+      ['成る', '成らない', '戻る']
+    );
+    // P3: same-position poll must preserve button DOM identity and keyboard focus
+    assert.equal(h.get('choices').children[0], prePollPromote);
+    assert.equal(h.get('choices').children[1], prePollDecline);
+    assert.equal(h.get('choices').children[2], prePollCancel);
+    assert.equal(h.document.activeElement, focusTarget);
+
+    deferPoll = true;
+    const stalePoll = h.runPoll();
+    // Simulate Enter on the still-focused button after poll, plus rapid duplicate activation
+    const movePromise = h.document.activeElement.onclick();
+    h.document.activeElement.onclick?.();
+    h.get('choices').children[0]?.onclick();
+    prePollPromote.onclick();
+    assert.deepEqual(h.requests.at(-1), {
+      action: 'move',
+      mode: 'screen',
+      usi: chosen,
+      expected_revision: 3,
+    });
+    assert.equal(h.requests.filter((r) => r.action === 'move').length, 1);
+    resolveMove();
+    await movePromise;
+    resolveDelayedPoll(startState);
+    await stalePoll;
+
+    assert.equal(h.get('choices').children.length, 0);
+    assert.equal(cellAt(board, '8h').children.length, 0);
+    assert.equal(cellAt(board, '2b').children[0].textContent, expectedPiece);
+    assert.deepEqual(
+      h.get('history').children.map((li) => li.textContent),
+      ['先手 7七 → 7六', '後手 3三 → 3四', expectedHistory, '後手 8三 → 8四']
+    );
+    assert.equal(h.get('turn').textContent, 'あなたの手番');
+    prePollPromote.onclick();
+    assert.equal(h.requests.filter((r) => r.action === 'move').length, 1);
+  }
+
+  // Cancel, reselect, newGame, and state-change polls expire choices and ignore stale buttons
+  const promoOpenState = {
+    ...initial,
+    revision: 8,
+    sfen: PROMO_DROP_SFEN,
+    board: PROMO_DROP_SFEN.split(' ')[0],
+    legal_moves: PROMO_DROP_LEGAL_MOVES,
+    legal_count: PROMO_DROP_LEGAL_MOVES.length,
+  };
+  const cancelHarness = makeHarness(promoOpenState);
+  await new Promise((resolve) => setImmediate(resolve));
+  const cancelBoard = cancelHarness.get('board');
+
+  cellAt(cancelBoard, '8h').onclick();
+  cellAt(cancelBoard, '2b').onclick();
+  const staleAfterCancel = cancelHarness.get('choices').children[0];
+  const staleDeclineAfterCancel = cancelHarness.get('choices').children[1];
+  const staleCancelAfterCancel = cancelHarness.get('choices').children[2];
+  cancelHarness.get('choices').children[2].onclick();
+  assert.equal(cancelHarness.get('choices').children.length, 0);
+  assert.deepEqual(cellsWithClass(cancelBoard, 'selected'), []);
+  staleAfterCancel.onclick();
+
+  // P2: Reopen 8h -> 2b at the SAME revision after canceling; stale buttons must be no-ops
+  cellAt(cancelBoard, '8h').onclick();
+  cellAt(cancelBoard, '2b').onclick();
+  const reopenedPromote = cancelHarness.get('choices').children[0];
+  const reopenedDecline = cancelHarness.get('choices').children[1];
+  const reopenedCancel = cancelHarness.get('choices').children[2];
+  staleAfterCancel.onclick();
+  staleDeclineAfterCancel.onclick();
+  staleCancelAfterCancel.onclick();
+  assert.equal(cancelHarness.requests.filter((r) => r.action === 'move').length, 0);
+  assert.deepEqual(cellsWithClass(cancelBoard, 'selected'), ['8h']);
+  assert.equal(cancelHarness.get('choices').children.length, 3);
+  assert.equal(cancelHarness.get('choices').children[0], reopenedPromote);
+  assert.equal(cancelHarness.get('choices').children[1], reopenedDecline);
+  assert.equal(cancelHarness.get('choices').children[2], reopenedCancel);
+
+  // P2: Switch destination (8h -> 3c) at same revision; old 8h->2b buttons must not act or clear 8h->3c
+  cellAt(cancelBoard, '3c').onclick();
+  assert.ok(cancelHarness.get('notice').textContent.includes('8八 → 3三'));
+  const threeCPromote = cancelHarness.get('choices').children[0];
+  reopenedCancel.onclick();
+  reopenedPromote.onclick();
+  reopenedDecline.onclick();
+  assert.equal(cancelHarness.requests.filter((r) => r.action === 'move').length, 0);
+  assert.equal(cancelHarness.get('choices').children[0], threeCPromote);
+  assert.ok(cancelHarness.get('notice').textContent.includes('8八 → 3三'));
+
+  // P2: Reopen 8h -> 2b again after switching to 8h -> 3c; old 8h->2b buttons still ignored
+  cellAt(cancelBoard, '2b').onclick();
+  const second2bPromote = cancelHarness.get('choices').children[0];
+  assert.notEqual(second2bPromote, reopenedPromote);
+  reopenedPromote.onclick();
+  reopenedDecline.onclick();
+  reopenedCancel.onclick();
+  assert.equal(cancelHarness.requests.filter((r) => r.action === 'move').length, 0);
+  assert.equal(cancelHarness.get('choices').children[0], second2bPromote);
+  assert.ok(cancelHarness.get('notice').textContent.includes('8八 → 2二'));
+  cancelHarness.get('choices').children[2].onclick();
+
+  cellAt(cancelBoard, '8h').onclick();
+  cellAt(cancelBoard, '2b').onclick();
+  const staleAfterSwitch = cancelHarness.get('choices').children[0];
+  cellAt(cancelBoard, '7f').onclick();
+  assert.equal(cancelHarness.get('choices').children.length, 0);
+  assert.deepEqual(cellsWithClass(cancelBoard, 'selected'), ['7f']);
+  staleAfterSwitch.onclick();
+
+  cellAt(cancelBoard, '8h').onclick();
+  cellAt(cancelBoard, '2b').onclick();
+  const staleAfterNewGame = cancelHarness.get('choices').children[0];
+  cancelHarness.get('newGame').onclick({ preventDefault() {} });
+  assert.equal(cancelHarness.get('choices').children.length, 0);
+  staleAfterNewGame.onclick();
+
+  const expiredHarness = makeHarness(promoOpenState);
+  await new Promise((resolve) => setImmediate(resolve));
+  const expiredBoard = expiredHarness.get('board');
+  cellAt(expiredBoard, '8h').onclick();
+  cellAt(expiredBoard, '2b').onclick();
+  const staleAfterRevBump = expiredHarness.get('choices').children[0];
+  await expiredHarness.runPoll({ ...promoOpenState, revision: 9 });
+  assert.equal(expiredHarness.get('choices').children.length, 0);
+  staleAfterRevBump.onclick();
+
+  cellAt(expiredBoard, '8h').onclick();
+  cellAt(expiredBoard, '2b').onclick();
+  const staleAfterPhysicalSwitch = expiredHarness.get('choices').children[0];
+  await expiredHarness.runPoll({ ...promoOpenState, mode: 'physical', revision: 10 });
+  assert.equal(expiredHarness.get('choices').children.length, 0);
+  staleAfterPhysicalSwitch.onclick();
+  assert.equal(cancelHarness.requests.filter((r) => r.action === 'move').length, 0);
+  assert.equal(expiredHarness.requests.filter((r) => r.action === 'move').length, 0);
+
+  // Forced promotion for black (1b1a+) and white (1h1i+): 0 choices, 1 move request
+  for (const { startSfen, from, to, usi, turnLabel, aiSide, replyUsi, finalSfen, expectedWhiteClass } of [
+    {
+      startSfen: '4k4/8P/9/9/9/9/9/9/4K4 b - 1',
+      from: '1b',
+      to: '1a',
+      usi: '1b1a+',
+      turnLabel: '先手',
+      aiSide: '後手',
+      replyUsi: '5a4a',
+      finalSfen: '5k2+P/9/9/9/9/9/9/9/4K4 b - 3',
+      expectedWhiteClass: false,
+    },
+    {
+      startSfen: '4k4/9/9/9/9/9/9/8p/4K4 w - 1',
+      from: '1h',
+      to: '1i',
+      usi: '1h1i+',
+      turnLabel: '後手',
+      aiSide: '先手',
+      replyUsi: '5i4i',
+      finalSfen: '4k4/9/9/9/9/9/9/9/5K2+p w - 3',
+      expectedWhiteClass: true,
+    },
+  ]) {
+    const forcedStart = {
+      ...initial,
+      revision: 12,
+      sfen: startSfen,
+      board: startSfen.split(' ')[0],
+      turn: turnLabel,
+      ai_side: aiSide,
+      ai_turn: false,
+      legal_moves: [usi],
+      legal_count: 1,
+    };
+    const forcedAfter = {
+      ...forcedStart,
+      revision: 14,
+      sfen: finalSfen,
+      board: finalSfen.split(' ')[0],
+      history: [usi, replyUsi],
+      legal_moves: [],
+      legal_count: 0,
+    };
+    const forcedHarness = makeHarness(forcedStart, (request, _state, update) => {
+      if (request.action === 'move') {
+        update(forcedAfter);
+        return forcedAfter;
+      }
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    const forcedBoard = forcedHarness.get('board');
+    cellAt(forcedBoard, from).onclick();
+    assert.deepEqual(cellsWithClass(forcedBoard, 'destination'), [to]);
+    await cellAt(forcedBoard, to).onclick();
+    assert.equal(forcedHarness.get('choices').children.length, 0);
+    assert.deepEqual(forcedHarness.requests, [
+      { action: 'state' },
+      { action: 'move', mode: 'screen', usi, expected_revision: 12 },
+    ]);
+    assert.equal(cellAt(forcedBoard, to).children[0].textContent, 'と');
+    assert.equal(cellAt(forcedBoard, to).children[0].className === 'white', expectedWhiteClass);
+    assert.equal(forcedHarness.get('turn').textContent, 'あなたの手番');
+  }
+
+  // Physical mode regression: destination click does not send move/auto_select/confirm_ai,
+  // while ambiguous physical candidates still offer auto_select buttons.
+  const phys = makeHarness({
+    ...baseState,
+    mode: 'physical',
+    revision: 4,
+    sfen: PROMO_DROP_SFEN,
+    board: PROMO_DROP_SFEN.split(' ')[0],
+    legal_moves: PROMO_DROP_LEGAL_MOVES,
+    legal_count: PROMO_DROP_LEGAL_MOVES.length,
+    auto: {
+      status: 'ambiguous',
+      candidates: [{ usi: '8h2b' }, { usi: '8h2b+' }],
+    },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  const physBoard = phys.get('board');
+  cellAt(physBoard, '8h').onclick();
+  cellAt(physBoard, '2b').onclick();
+  assert.deepEqual(phys.requests.map((r) => r.action), ['state']);
+  assert.deepEqual(
+    phys.get('choices').children.map((b) => b.textContent),
+    ['8八 → 2二（成らない）', '8八 → 2二（成る）', '候補にない・撮り直す']
+  );
+  await phys.get('choices').children[1].onclick();
+  assert.deepEqual(phys.requests.at(-1), { action: 'auto_select', usi: '8h2b+' });
 }
 
 async function physicalPreparation(baseState) {
