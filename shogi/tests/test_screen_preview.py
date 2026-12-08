@@ -220,7 +220,6 @@ class ScreenPreviewStateTests(unittest.TestCase):
             server.board = self.played_board(PROMO_DROP_MOVES)
             data = self.post_state()
             self.assertTrue({'8h2b', '8h2b+', 'P*5f'}.issubset(data['legal_moves']))
-            self.assert_rejected('move', mode='screen', usi='P*5f', expected_revision=revision)
 
             server.board = shogi.Board('4k4/8P/9/9/9/9/9/9/4K4 b - 1')
             data = self.post_state()
@@ -234,6 +233,54 @@ class ScreenPreviewStateTests(unittest.TestCase):
             self.assertIn('1h1i+', data['legal_moves'])
             self.assertNotIn('1h1i', data['legal_moves'])
             self.assert_rejected('move', mode='screen', usi='1h1i', expected_revision=revision)
+            engine.assert_not_called()
+
+    def test_screen_drop_consumes_pawn_and_commits_one_legal_reply(self):
+        _, initial = self.post('reset', mode='screen')
+        revision = initial['revision']
+        server.board = self.played_board(PROMO_DROP_MOVES)
+        self.assertEqual(server.board.pieces_in_hand[shogi.BLACK][shogi.PAWN], 1)
+        after_drop = self.played_board(PROMO_DROP_MOVES + ['P*5f'])
+        history = PROMO_DROP_MOVES + ['P*5f', '3d3e']
+        expected = self.played_board(history)
+
+        def respond():
+            # This test substitutes the engine's reply after checking the actual board.
+            self.assertEqual(server.board.sfen(), after_drop.sfen())
+            self.assertEqual(server.board.pieces_in_hand[shogi.BLACK][shogi.PAWN], 0)
+            self.assertEqual(server.board.piece_at(shogi.SQUARE_NAMES.index('5f')), shogi.Piece(shogi.PAWN, shogi.BLACK))
+            return '3d3e'
+
+        payload = {'mode': 'screen', 'usi': 'P*5f', 'expected_revision': revision}
+        with patch.object(server, 'engine_move', side_effect=respond) as engine:
+            status, result = self.post('move', **payload)
+            self.assertEqual(status, 200)
+            self.assert_position(result, expected, history, revision + 2)
+            self.assertFalse(result['ai_turn'])
+            self.assertIsNone(result['engine_error'])
+            self.assertEqual(self.post_state(), result)
+            self.assert_rejected('move', **payload)
+            engine.assert_called_once_with()
+
+    def test_rejects_illegal_and_stale_drops_without_changing_state(self):
+        _, initial = self.post('reset', mode='screen')
+        revision = initial['revision']
+        server.board = self.played_board(PROMO_DROP_MOVES)
+        sfen = server.board.sfen()
+        status, before = self.post('state')
+        self.assertEqual(status, 200)
+        self.assertIn('P*5f', before['legal_moves'])
+        with patch.object(server, 'engine_move') as engine:
+            # Two pawns on file 7, an occupied 5c, a piece not in hand, and lowercase USI.
+            for usi in ('P*7e', 'P*5c', 'L*5f', 'p*5f'):
+                with self.subTest(usi=usi):
+                    self.assert_rejected('move', mode='screen', usi=usi, expected_revision=revision)
+            self.assert_rejected('move', mode='screen', usi='P*5f', expected_revision=revision - 1)
+            for hand in ('p', '-'):
+                with self.subTest(hand=hand):
+                    position, turn, _, number = sfen.split()
+                    server.board = shogi.Board(f'{position} {turn} {hand} {number}')
+                    self.assert_rejected('move', mode='screen', usi='P*5f', expected_revision=revision)
             engine.assert_not_called()
 
     def _prepare_bishop_promotion_game(self):

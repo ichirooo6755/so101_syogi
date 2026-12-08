@@ -315,6 +315,7 @@ async function main() {
   }
   assert.deepEqual(h.requests.slice(beforePromoClicks), []);
   await screenGame(baseState);
+  await screenDrop(baseState);
   await physicalPreparation(baseState);
   await startPreparedPhysicalGame(baseState);
   console.log('Screen preview UI tests OK');
@@ -538,7 +539,7 @@ async function screenPromotionFlows(baseState, initial) {
     await new Promise((resolve) => setImmediate(resolve));
     const board = h.get('board');
     assert.ok(!h.get('previewHint').textContent.includes('成りの操作は未対応'));
-    assert.ok(h.get('previewHint').textContent.includes('持ち駒の打ちは未対応'));
+    assert.ok(h.get('previewHint').textContent.includes('盤上の駒を選んでください'));
 
     cellAt(board, '8h').onclick();
     assert.deepEqual(cellsWithClass(board, 'destination'), ['2b', '3c', '4d']);
@@ -788,6 +789,105 @@ async function screenPromotionFlows(baseState, initial) {
   );
   await phys.get('choices').children[1].onclick();
   assert.deepEqual(phys.requests.at(-1), { action: 'auto_select', usi: '8h2b+' });
+}
+
+async function screenDrop(baseState) {
+  const history = ['7g7f', '3c3d', '5g5f', '4a3b', '5f5e', '5c5d', '5e5d', '1c1d', '5d5c+', '9c9d'];
+  const initial = {
+    ...baseState, mode: 'screen', revision: 11, sfen: PROMO_DROP_SFEN,
+    board: PROMO_DROP_SFEN.split(' ')[0], history, legal_moves: PROMO_DROP_LEGAL_MOVES,
+  };
+  const replySfen = 'lnsgk1snl/1r4gb1/1ppp+Pp1p1/p7p/6p2/2P1P4/PP1P1PPPP/1B5R1/LNSGKGSNL b - 13';
+  const finished = {
+    ...initial, revision: 14, sfen: replySfen, board: replySfen.split(' ')[0],
+    history: [...history, 'P*5f', '3d3e'], legal_moves: ['5f5e'],
+  };
+  let completeMove;
+  const h = makeHarness(initial, async (request, _state, update) => {
+    if (request.action !== 'move') return;
+    await new Promise((resolve) => { completeMove = resolve; });
+    update(finished);
+    return finished;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  const board = h.get('board');
+  const hand = h.get('hand');
+  const pawn = () => hand.children[0];
+  const selected = () => pawn().attributes['aria-pressed'];
+  const dropSquares = ['5b', '5d', '5e', '5f', '5g', '5h'];
+
+  assert.equal(hand.hidden, false);
+  assert.deepEqual(hand.children.map((piece) => piece.textContent), ['歩 ×1']);
+  cellAt(board, '8h').onclick();
+  pawn().onclick();
+  assert.equal(selected(), 'true');
+  assert.deepEqual(cellsWithClass(board, 'selected'), []);
+  assert.deepEqual(cellsWithClass(board, 'destination'), dropSquares);
+  pawn().onclick();
+  assert.equal(selected(), 'false');
+  assert.deepEqual(cellsWithClass(board, 'destination'), []);
+  pawn().onclick();
+  cellAt(board, '8h').onclick();
+  assert.equal(selected(), 'false');
+  assert.deepEqual(cellsWithClass(board, 'selected'), ['8h']);
+  for (const illegal of ['7e', '5c']) {
+    pawn().onclick();
+    cellAt(board, illegal).onclick();
+    assert.equal(selected(), 'false');
+  }
+  assert.deepEqual(h.requests, [{ action: 'state' }]);
+
+  pawn().onclick();
+  await h.runPoll();
+  assert.equal(selected(), 'true');
+  await h.runPoll({ ...initial, revision: 12 });
+  assert.equal(selected(), 'false');
+  assert.deepEqual(cellsWithClass(board, 'destination'), []);
+  pawn().onclick();
+  const move = cellAt(board, '5f').onclick();
+  assert.equal(hand.inert, true);
+  cellAt(board, '5f').onclick();
+  pawn().onclick();
+  assert.deepEqual(h.requests.filter((request) => request.action === 'move'), [
+    { action: 'move', mode: 'screen', usi: 'P*5f', expected_revision: 12 },
+  ]);
+  assert.equal(cellAt(board, '5f').children.length, 0);
+  assert.equal(pawn().textContent, '歩 ×1');
+  completeMove();
+  await move;
+  const assertFinished = () => {
+    assert.equal(hand.hidden, true);
+    assert.equal(hand.children.length, 0);
+    assert.equal(cellAt(board, '5f').children[0].textContent, '歩');
+    assert.equal(cellAt(board, '3e').children[0].className, 'white');
+    assert.equal(h.get('turn').textContent, 'あなたの手番');
+    assert.deepEqual(h.get('history').children.slice(-2).map((li) => li.textContent),
+      ['先手 歩を5六に打つ', '後手 3四 → 3五']);
+  };
+  assertFinished();
+  await h.runPoll();
+  assertFinished();
+
+  // White has two pawns and one lance, while Black holds a rook.
+  const mixedSfen = initial.sfen.replace(' b P ', ' w R2pl ');
+  const mixed = {
+    ...initial, revision: 15, sfen: mixedSfen, turn: '後手', ai_side: '先手',
+    legal_moves: ['P*5f', 'L*4e'],
+  };
+  await h.runPoll(mixed);
+  assert.deepEqual(hand.children.map((piece) => piece.textContent), ['歩 ×2', '香 ×1']);
+  hand.children[1].onclick();
+  assert.deepEqual(cellsWithClass(board, 'destination'), ['4e']);
+  pawn().onclick();
+  assert.deepEqual(cellsWithClass(board, 'destination'), ['5f']);
+  await h.runPoll({ ...mixed, mode: 'physical' });
+  assert.equal(hand.hidden, true);
+  assert.deepEqual(cellsWithClass(board, 'destination'), []);
+  await h.runPoll(mixed);
+  pawn().onclick();
+  await h.runPoll({ ...mixed, ai_turn: true });
+  assert.equal(hand.hidden, true);
+  assert.deepEqual(cellsWithClass(board, 'destination'), []);
 }
 
 async function physicalPreparation(baseState) {
