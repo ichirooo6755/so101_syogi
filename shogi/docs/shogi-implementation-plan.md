@@ -35,7 +35,7 @@ A はそれだけで、人が画面の盤を操作して AI と一局対戦で�
 
 ### 将棋の画面対局の進捗
 
-2026-12-07 時点で、将棋の画面対局は合法な移動先の表示までを [PR #7](https://github.com/ichirooo6755/so101_syogi/pull/7)、通常手の確定と AI 応手の記録までを [PR #8](https://github.com/ichirooo6755/so101_syogi/pull/8) で実装した。独立レビューでは試験用 AI で `7g7f` → `3c3d` の棋譜と先手番への復帰を確認した。実エンジンでの一往復は未検証。持ち駒の打ち、成り・不成の入力、終局までの通し対局は後続の作業とする。
+2026-12-07 時点で、将棋の画面対局は合法な移動先の表示までを [PR #7](https://github.com/ichirooo6755/so101_syogi/pull/7)、通常手の確定と AI 応手の記録までを [PR #8](https://github.com/ichirooo6755/so101_syogi/pull/8) で実装した。独立レビューでは試験用 AI で `7g7f` → `3c3d` の棋譜と先手番への復帰を確認した。続いて `codex/shogi-screen-promotion` で盤上の任意成り・不成（`8h2b+` / `8h2b`）および先後の強制成り（`1b1a+` / `1h1i+`）の入力・確定を実装し、試験用 AI（`engine_move` スタブ）による HTTP 試験と Node UI 試験で確認した。実エンジン（Fairy-Stockfish）での一往復は Windows 検証環境（`make`・C++ コンパイラ・WSL・ビルド済み `stockfish` 不在）のため未検証で、持ち駒の打ちと終局までの通し対局は後続の作業とする。
 
 ### main の実装を引き継ぐ箇所
 

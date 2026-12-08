@@ -68,16 +68,21 @@ const $=s=>document.querySelector(s), token=location.pathname.slice(1);
 let preparingNewGame=false, pendingReset=null, busy=false, requestGeneration=0, latest=null, uiError=null;
 let selectedSource=null, lastPreviewKey=null, destinationsBySource=new Map(), handPieces=new Map(), previewCanSelect=false;
 const HAND_NAMES={P:'歩',L:'香',N:'桂',S:'銀',G:'金',B:'角',R:'飛'};
+let pendingPromotion=null, promotionId=0, renderedPromotionId=null;
 $('#markers').href=location.pathname+'/markers.svg';
 async function api(action, extra={}){const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Token':token},body:JSON.stringify({action,...extra})});const d=await r.json();if(!r.ok)throw Error(d.error||'通信できません');return d}
 function tell(message,warning=false){$('#notice').textContent=message;$('#notice').classList.toggle('warning',warning)}
 function square(s){return s[0]+'一二三四五六七八九'[s.charCodeAt(1)-97]}
 function moveName(usi){if(!usi)return '';if(usi[1]==='*')return (HAND_NAMES[usi[0]]||usi[0])+'を'+square(usi.slice(2,4))+'に打つ';return square(usi.slice(0,2))+' → '+square(usi.slice(2,4))+(usi.endsWith('+')?'（成る）':'')}
+function previewKey(d){
+  return [d.mode,d.revision,d.sfen,d.turn,d.ai_side,d.ai_turn,d.game_over].join('|');
+}
 function updatePreviewState(d){
   const canPreview=Boolean(d&&!d.game_over&&!d.ai_turn&&Array.isArray(d.legal_moves));
-  const key=[d.mode,d.revision,d.sfen,d.turn,d.ai_side,d.ai_turn,d.game_over].join('|');
+  const key=previewKey(d);
   if(key!==lastPreviewKey||!canPreview){
     selectedSource=null;
+    pendingPromotion=null;
     lastPreviewKey=key;
   }
   previewCanSelect=canPreview;
@@ -100,16 +105,23 @@ function updatePreviewState(d){
     }else if(!/^[1-9][a-i][1-9][a-i]\+?$/.test(usi))continue;
     if(!destinationsBySource.has(from))destinationsBySource.set(from,new Map());
     const destinations=destinationsBySource.get(from);
-    const supported=drop||d.mode!=='screen'||(usi.length===4&&!destinations.has(to));
-    destinations.set(to,supported?usi:null);
+    if(!destinations.has(to))destinations.set(to,[]);
+    const list=destinations.get(to);
+    if(!list.includes(usi))list.push(usi);
   }
-  if(d.mode==='screen'){
-    for(const [from,destinations] of destinationsBySource){
-      for(const [to,usi] of destinations)if(!usi)destinations.delete(to);
-      if(!destinations.size)destinationsBySource.delete(from);
+  for(const destinations of destinationsBySource.values()){
+    for(const list of destinations.values()){
+      list.sort((a,b)=>Number(b.endsWith('+'))-Number(a.endsWith('+')));
     }
   }
   if(selectedSource&&!destinationsBySource.has(selectedSource))selectedSource=null;
+  if(pendingPromotion){
+    const list=destinationsBySource.get(pendingPromotion.from)?.get(pendingPromotion.to);
+    if(d.mode!=='screen'||pendingPromotion.revision!==d.revision||!list||list.length!==2
+       ||!list.includes(pendingPromotion.promote)||!list.includes(pendingPromotion.unpromote)){
+      pendingPromotion=null;
+    }
+  }
 }
 function renderHand(){
   const hand=$('#hand');
@@ -123,28 +135,49 @@ function renderHand(){
     button.disabled=!destinationsBySource.has(source);
     button.onclick=()=>{
       if(busy||!handPieces.has(source)||!destinationsBySource.has(source))return;
+      pendingPromotion=null;
       selectedSource=selectedSource===source?null:source;
       renderBoardPreview();
+      renderScreenChoices(latest);
     };
     hand.append(button);
   }
 }
 function selectSquare(sq){
   if(!previewCanSelect||busy)return;
-  const usi=destinationsBySource.get(selectedSource)?.get(sq);
-  if(latest.mode==='screen'&&usi){
-    return act(()=>requestWithStateSync('move',{mode:'screen',usi,expected_revision:latest.revision}));
+  const options=destinationsBySource.get(selectedSource)?.get(sq);
+  if(latest.mode==='screen'&&options?.length){
+    uiError=null;
+    if(options.length===1){
+      pendingPromotion=null;
+      renderScreenChoices(latest);
+      return act(()=>requestWithStateSync('move',{mode:'screen',usi:options[0],expected_revision:latest.revision}));
+    }
+    const promote=options.find(u=>u.endsWith('+')), unpromote=options.find(u=>!u.endsWith('+'));
+    if(promote&&unpromote){
+      if(pendingPromotion&&pendingPromotion.from===selectedSource&&pendingPromotion.to===sq
+         &&pendingPromotion.revision===latest.revision&&pendingPromotion.key===lastPreviewKey){
+        return;
+      }
+      pendingPromotion={id:++promotionId,from:selectedSource,to:sq,revision:latest.revision,key:lastPreviewKey,promote,unpromote};
+      renderBoardPreview();
+      renderScreenChoices(latest);
+      return;
+    }
   }
+  pendingPromotion=null;
   if(sq===selectedSource){
     selectedSource=null;
   }else if(destinationsBySource.has(sq)){
     selectedSource=sq;
-  }else if(usi){
+  }else if(options?.length){
     return;
   }else{
     selectedSource=null;
   }
+  if(latest.mode==='screen')uiError=null;
   renderBoardPreview();
+  if(latest.mode==='screen')renderScreenChoices(latest);
 }
 function renderBoardPreview(){
   const board=$('#board'), destinations=destinationsBySource.get(selectedSource);
@@ -174,7 +207,8 @@ function renderBoardPreview(){
   if(hint){
     if(latest?.game_over||latest?.ai_turn)hint.textContent='';
     else if(latest?.mode==='screen'){
-      if(handPieces.has(selectedSource))hint.textContent=`${HAND_NAMES[selectedSource[0]]}を打つマスを選んでください。`;
+      if(pendingPromotion)hint.textContent=`${square(pendingPromotion.from)} → ${square(pendingPromotion.to)} の成り・不成を選んでください。`;
+      else if(handPieces.has(selectedSource))hint.textContent=`${HAND_NAMES[selectedSource[0]]}を打つマスを選んでください。`;
       else if(selectedSource)hint.textContent=`${square(selectedSource)} の駒を動かすマスを選んでください。`;
       else hint.textContent=handPieces.size?'盤上の駒か持ち駒を選んでください。':'盤上の駒を選んでください。';
     }
@@ -262,11 +296,68 @@ function render(d){
   else camera.removeAttribute?.('src');
   camera.style.display=image?'block':'none';
   const choices=$('#choices');
-  choices.replaceChildren();
   $('#historyPanel').hidden=!screen;
   $('#history').replaceChildren();
   if(screen)renderScreen(d,choices);
   else renderPhysical(d,choices);
+}
+function isCurrentPromotionChoice(choice){
+  return Boolean(!busy&&latest&&latest.mode==='screen'&&pendingPromotion&&pendingPromotion.id===choice.id
+    &&pendingPromotion.revision===choice.revision&&pendingPromotion.key===choice.key
+    &&pendingPromotion.from===choice.from&&pendingPromotion.to===choice.to
+    &&latest.revision===choice.revision&&previewKey(latest)===choice.key);
+}
+function renderScreenChoices(d,choices=$('#choices')){
+  const activePromotion=pendingPromotion&&pendingPromotion.revision===d.revision&&pendingPromotion.key===lastPreviewKey&&!d.game_over&&!d.ai_turn;
+  if(activePromotion){
+    if(renderedPromotionId!==pendingPromotion.id||choices.children.length!==3){
+      choices.replaceChildren();
+      const choice=pendingPromotion;
+      const submit=usi=>()=>{
+        if(!isCurrentPromotionChoice(choice))return;
+        pendingPromotion=null;
+        renderedPromotionId=null;
+        renderBoardPreview();
+        renderScreenChoices(latest);
+        return act(()=>requestWithStateSync('move',{mode:'screen',usi,expected_revision:choice.revision}));
+      };
+      const yes=document.createElement('button');
+      yes.textContent='成る';
+      yes.onclick=submit(choice.promote);
+      const no=document.createElement('button');
+      no.textContent='成らない';
+      no.onclick=submit(choice.unpromote);
+      const cancel=document.createElement('button');
+      cancel.textContent='戻る';
+      cancel.onclick=()=>{
+        if(!isCurrentPromotionChoice(choice))return;
+        pendingPromotion=null;
+        renderedPromotionId=null;
+        selectedSource=null;
+        renderBoardPreview();
+        renderScreenChoices(latest);
+      };
+      choices.append(yes);
+      choices.append(no);
+      choices.append(cancel);
+      renderedPromotionId=choice.id;
+    }
+  }else{
+    renderedPromotionId=null;
+    choices.replaceChildren();
+    if(d.ai_turn&&!d.game_over&&d.engine_error){
+      const retry=document.createElement('button');
+      retry.textContent='AI の応手を再試行';
+      retry.onclick=()=>act(()=>requestWithStateSync('suggest',{
+        mode:'screen',expected_revision:d.revision,request_id:crypto.randomUUID()
+      }));
+      choices.append(retry);
+    }
+  }
+  tell(uiError||d.engine_error||(d.game_over?'対局が終わりました。':d.ai_turn?'AI の応手を待っています。'
+       :activePromotion?`${square(pendingPromotion.from)} → ${square(pendingPromotion.to)} は成れます。「成る」か「成らない」を選んでください。`
+       :'駒を選び、光ったマスをクリックしてください。'),
+       Boolean(uiError||d.engine_error));
 }
 function renderScreen(d,choices){
   $('#teaching').open=false;
@@ -279,18 +370,11 @@ function renderScreen(d,choices){
     entry.textContent=(index%2===0?'先手 ':'後手 ')+moveName(usi);
     history.append(entry);
   }
-  tell(uiError||d.engine_error||(d.game_over?'対局が終わりました。':d.ai_turn?'AI の応手を待っています。':'駒を選び、光ったマスをクリックしてください。'),
-       Boolean(uiError||d.engine_error));
-  if(d.ai_turn&&!d.game_over&&d.engine_error){
-    const retry=document.createElement('button');
-    retry.textContent='AI の応手を再試行';
-    retry.onclick=()=>act(()=>requestWithStateSync('suggest',{
-      mode:'screen',expected_revision:d.revision,request_id:crypto.randomUUID()
-    }));
-    choices.append(retry);
-  }
+  renderScreenChoices(d,choices);
 }
 function renderPhysical(d,choices){
+  renderedPromotionId=null;
+  choices.replaceChildren();
   const a=d.auto||{}, options=a.candidates||[];
   renderTeaching(d.teaching);
   renderLearned(d.learned_teaching);
@@ -419,6 +503,10 @@ $('#newGame').onclick=e=>{
   e.preventDefault();
   if(busy||!latest||!confirm('新しい対局の準備をしますか？ 開始すると初期局面に戻ります。'))return;
   preparingNewGame=true;
+  pendingPromotion=null;
+  selectedSource=null;
+  renderBoardPreview();
+  if(latest.mode==='screen')renderScreenChoices(latest);
   $('#mode').value=latest.mode;
   $('#side').value=latest.ai_side==='先手'?'black':'white';
   renderControls();
