@@ -6,6 +6,9 @@
 <title>SO-101 将棋</title>
 <style>
 :root{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;color:#24352c;background:#f3f5ef}*{box-sizing:border-box}body{margin:0}header{background:#173e32;color:#fff;padding:22px max(24px,calc((100vw - 1100px)/2))}header h1{font-size:23px;margin:0}header p{opacity:.8;margin:6px 0 0;font-size:14px}main{max-width:1100px;margin:24px auto;padding:0 20px;display:grid;grid-template-columns:minmax(280px,1fr) minmax(300px,1fr);gap:20px}.panel{background:#fff;border-radius:16px;padding:24px;box-shadow:0 3px 20px #233b2b0c}.panel h2{font-size:19px;margin:0 0 12px}p{line-height:1.7}label{display:block;font-size:14px;font-weight:600;margin:18px 0 7px}select,input,button{font:inherit}select,input{width:100%;border:1px solid #b9c8bc;border-radius:9px;background:white;padding:10px;color:#22382a}button{border:0;border-radius:9px;padding:12px 18px;background:#17684d;color:#fff;font-weight:650;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}button.secondary{background:#e9f1eb;color:#205841}button+button{margin-left:7px}.actions{margin:20px 0 10px}.notice{border-radius:10px;background:#edf5ee;padding:14px 16px;line-height:1.65;min-height:54px}.notice.warning{background:#fff3de;color:#724b14}.small{font-size:13px;color:#586a5e}.board{display:grid;grid-template-columns:repeat(9,1fr);aspect-ratio:1;background:#e3bd7b;border:3px solid #77532c;max-width:460px;margin:auto}.cell{border:1px solid #9b7747;display:grid;place-items:center;font-size:clamp(14px,2.3vw,25px);color:#30220d;user-select:none}.cell.selectable{cursor:pointer}.cell.selected{background:#f7e29a;box-shadow:inset 0 0 0 3px #b76e00;cursor:pointer}.cell.destination{background:#ccead8;box-shadow:inset 0 0 0 3px #17684d}.white{transform:rotate(180deg)}.camera{display:none;width:100%;margin-top:15px;border-radius:9px}details{margin-top:20px;border-top:1px solid #e0e9e2;padding-top:14px}summary{cursor:pointer;color:#42604d}a{color:#17684d}.choices{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.choices button{margin:0;background:#e9f1eb;color:#174e39}.status-label{font-size:12px;letter-spacing:.06em;color:#65786a;font-weight:700}.move{font-size:20px;font-weight:700;margin:7px 0 12px}.hint{margin:14px 0 0}ul{padding-left:20px}li{line-height:1.7}@media(max-width:760px){main{grid-template-columns:1fr;padding:0 14px}.panel{padding:20px}header{padding:19px 20px}.cell{font-size:clamp(14px,5vw,24px)}}
+#hand:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#hand button{margin:0;padding:8px 12px;background:#e9f1eb;color:#174e39}
+#hand button[aria-pressed="true"]{background:#f7e29a;box-shadow:inset 0 0 0 2px #b76e00}
 </style>
 </head>
 <body>
@@ -15,6 +18,7 @@
 <h2>対局</h2>
 <div class="status-label" id="modeStatus">対局</div><p class="move" id="turn">準備中</p>
 <div class="board" id="board" aria-label="将棋盤"></div>
+<div id="hand" role="group" aria-label="持ち駒" hidden></div>
 <p class="small" id="previewHint">自分の手番に盤上の駒をクリックすると、動かせるマスを確認できます（着手は確定しません）。</p>
 <p class="small" id="lastMove"></p>
 <div id="notice" class="notice">対局の状態を確認しています。</div>
@@ -62,12 +66,13 @@
 'use strict';
 const $=s=>document.querySelector(s), token=location.pathname.slice(1);
 let preparingNewGame=false, pendingReset=null, busy=false, requestGeneration=0, latest=null, uiError=null;
-let selectedSource=null, lastPreviewKey=null, destinationsBySource=new Map(), previewCanSelect=false;
+let selectedSource=null, lastPreviewKey=null, destinationsBySource=new Map(), handPieces=new Map(), previewCanSelect=false;
+const HAND_NAMES={P:'歩',L:'香',N:'桂',S:'銀',G:'金',B:'角',R:'飛'};
 $('#markers').href=location.pathname+'/markers.svg';
 async function api(action, extra={}){const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Token':token},body:JSON.stringify({action,...extra})});const d=await r.json();if(!r.ok)throw Error(d.error||'通信できません');return d}
 function tell(message,warning=false){$('#notice').textContent=message;$('#notice').classList.toggle('warning',warning)}
 function square(s){return s[0]+'一二三四五六七八九'[s.charCodeAt(1)-97]}
-function moveName(usi){if(!usi)return '';const pieces={P:'歩',L:'香',N:'桂',S:'銀',G:'金',B:'角',R:'飛'};if(usi[1]==='*')return (pieces[usi[0]]||usi[0])+'を'+square(usi.slice(2,4))+'に打つ';return square(usi.slice(0,2))+' → '+square(usi.slice(2,4))+(usi.endsWith('+')?'（成る）':'')}
+function moveName(usi){if(!usi)return '';if(usi[1]==='*')return (HAND_NAMES[usi[0]]||usi[0])+'を'+square(usi.slice(2,4))+'に打つ';return square(usi.slice(0,2))+' → '+square(usi.slice(2,4))+(usi.endsWith('+')?'（成る）':'')}
 function updatePreviewState(d){
   const canPreview=Boolean(d&&!d.game_over&&!d.ai_turn&&Array.isArray(d.legal_moves));
   const key=[d.mode,d.revision,d.sfen,d.turn,d.ai_side,d.ai_turn,d.game_over].join('|');
@@ -77,13 +82,25 @@ function updatePreviewState(d){
   }
   previewCanSelect=canPreview;
   destinationsBySource=new Map();
+  handPieces=new Map();
   if(!canPreview)return;
+  if(d.mode==='screen'){
+    const [,side,hand='']=d.sfen?.split(' ')||[];
+    for(const [,count,piece] of hand.matchAll(/(\d*)([PLNSGBRplnsgbr])/g)){
+      const upper=piece.toUpperCase();
+      if(side==='b'?piece===upper:side==='w'&&piece!==upper)handPieces.set(upper+'*',Number(count||1));
+    }
+  }
   for(const usi of d.legal_moves){
-    if(typeof usi!=='string'||usi[1]==='*'||!/^[1-9][a-i][1-9][a-i]\+?$/.test(usi))continue;
+    if(typeof usi!=='string')continue;
     const from=usi.slice(0,2), to=usi.slice(2,4);
+    const drop=usi[1]==='*';
+    if(drop){
+      if(!handPieces.has(from)||!/^[PLNSGBR]\*[1-9][a-i]$/.test(usi))continue;
+    }else if(!/^[1-9][a-i][1-9][a-i]\+?$/.test(usi))continue;
     if(!destinationsBySource.has(from))destinationsBySource.set(from,new Map());
     const destinations=destinationsBySource.get(from);
-    const supported=d.mode!=='screen'||(usi.length===4&&!destinations.has(to));
+    const supported=drop||d.mode!=='screen'||(usi.length===4&&!destinations.has(to));
     destinations.set(to,supported?usi:null);
   }
   if(d.mode==='screen'){
@@ -93,6 +110,24 @@ function updatePreviewState(d){
     }
   }
   if(selectedSource&&!destinationsBySource.has(selectedSource))selectedSource=null;
+}
+function renderHand(){
+  const hand=$('#hand');
+  hand.hidden=!handPieces.size;
+  hand.replaceChildren();
+  for(const [source,count] of handPieces){
+    const button=document.createElement('button');
+    button.type='button';
+    button.value=source;
+    button.textContent=`${HAND_NAMES[source[0]]} ×${count}`;
+    button.disabled=!destinationsBySource.has(source);
+    button.onclick=()=>{
+      if(busy||!handPieces.has(source)||!destinationsBySource.has(source))return;
+      selectedSource=selectedSource===source?null:source;
+      renderBoardPreview();
+    };
+    hand.append(button);
+  }
 }
 function selectSquare(sq){
   if(!previewCanSelect||busy)return;
@@ -132,12 +167,17 @@ function renderBoardPreview(){
     if(previewRole)el.setAttribute?.('data-preview',previewRole);
     else el.removeAttribute?.('data-preview');
   }
+  for(const button of $('#hand').children){
+    button.setAttribute('aria-pressed',String(button.value===selectedSource));
+  }
   const hint=$('#previewHint');
   if(hint){
     if(latest?.game_over||latest?.ai_turn)hint.textContent='';
-    else if(latest?.mode==='screen')hint.textContent=selectedSource
-      ? `${square(selectedSource)} の駒を動かすマスを選んでください。`
-      : '盤上の駒を選んでください。打ちと成りの操作は未対応です。';
+    else if(latest?.mode==='screen'){
+      if(handPieces.has(selectedSource))hint.textContent=`${HAND_NAMES[selectedSource[0]]}を打つマスを選んでください。`;
+      else if(selectedSource)hint.textContent=`${square(selectedSource)} の駒を動かすマスを選んでください。`;
+      else hint.textContent=handPieces.size?'盤上の駒か持ち駒を選んでください。':'盤上の駒を選んでください。';
+    }
     else if(selectedSource)hint.textContent=`${square(selectedSource)} の移動先を表示中（同じ駒で解除・別の駒で切替・着手は確定しません）。`;
     else hint.textContent='自分の手番に盤上の駒をクリックすると、動かせるマスを確認できます（着手は確定しません）。';
   }
@@ -213,6 +253,7 @@ function render(d){
   renderControls();
   updatePreviewState(d);
   renderBoard(d.board);
+  renderHand();
   renderBoardPreview();
   $('#modeStatus').textContent=screen?'画面対局':'実盤対局';
   $('#turn').textContent=d.game_over?'対局終了':d.ai_turn?(screen?'AI の手番':'ロボットの手番'):'あなたの手番';
@@ -238,7 +279,7 @@ function renderScreen(d,choices){
     entry.textContent=(index%2===0?'先手 ':'後手 ')+moveName(usi);
     history.append(entry);
   }
-  tell(uiError||d.engine_error||(d.game_over?'対局が終わりました。':d.ai_turn?'AI の応手を待っています。':'盤上の駒を選び、光ったマスをクリックしてください。'),
+  tell(uiError||d.engine_error||(d.game_over?'対局が終わりました。':d.ai_turn?'AI の応手を待っています。':'駒を選び、光ったマスをクリックしてください。'),
        Boolean(uiError||d.engine_error));
   if(d.ai_turn&&!d.game_over&&d.engine_error){
     const retry=document.createElement('button');
@@ -300,11 +341,12 @@ function renderLearned(info){const list=$('#learnedChoices');list.replaceChildre
 async function act(fn){
   if(busy)return;
   busy=true;
+  $('#hand').inert=true;
   requestGeneration++;
   uiError=null;
   try{await fn()}
   catch(e){uiError=e.message;tell(uiError,true);if($('#teaching').open)$('#teachStatus').textContent=e.message}
-  finally{busy=false}
+  finally{busy=false;$('#hand').inert=false}
 }
 async function requestWithStateSync(action,params){
   try{

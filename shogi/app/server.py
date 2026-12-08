@@ -227,8 +227,13 @@ def stage_ai():
 
 
 def screen_human_move(usi):
-    if not isinstance(usi,str) or len(usi)!=4 or '*' in usi:
-        raise ValueError('画面対局では盤上の通常手を選んでください')
+    if not isinstance(usi,str) or len(usi)!=4:
+        raise ValueError('画面対局では盤上の通常手か持ち駒を選んでください')
+    if usi[1]=='*':
+        for move in board.legal_moves:
+            if move.usi()==usi:
+                return move
+        raise ValueError('この局面では合法手ではありません')
     matches=[move for move in board.legal_moves
              if move.from_square is not None and move.usi()[:4]==usi]
     if not matches:
