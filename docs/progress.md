@@ -14,6 +14,18 @@
 | SO-101 書道 | 実機で 1–4 文字を書く段階。正本は別リポジトリ [syodo](https://github.com/ichirooo6755/syodo)。本リポジトリの `so101/syodo/` は同内容の取り込み（学習 run・データセットは大容量のため未収録） | [`so101/syodo/README.md`](../so101/syodo/README.md)、[`so101/syodo/docs/hardware-open.md`](../so101/syodo/docs/hardware-open.md)、[`so101/syodo/docs/training-runs.md`](../so101/syodo/docs/training-runs.md) |
 | 薄膜シミュ | 履歴として取り込み。コードと代表出力のみ（大きな状態ファイルは未収録） | [`so101/soap_film/README.md`](../so101/soap_film/README.md) |
 
+## 2026-12-11 時点の統合状況
+
+PR #6〜#10 をマージし、関連する9本の作業ブランチの変更がすべて `main` に入ったことを確認しました。[統合コミット `243b753`](https://github.com/ichirooo6755/so101_syogi/commit/243b7531d59d7da90a2110bf9433a0c3dffe44df)
+
+| 競技 | `main` に入った機能 | 残る実装・検証 |
+| --- | --- | --- |
+| 将棋 | 画面で駒を選ぶと合法な移動先が表示されます。通常手、成り・不成、強制成り、持ち駒打ちを確定でき、人の手と AI の応手が棋譜に残ります。AI 接続にはやねうら王（USI）を使います。 | 試験用 AI で着手と応手を確認済み。やねうら王の実行ファイルを使った一往復と終局までの通し対局、SO-101 実機での連続対局は未検証です。 |
+| 囲碁 | KataGo の取得・起動手順、GTP・JSON Analysis での単体起動用スクリプト、ルールライブラリ `@sabaki/go-board` を収録しました。 | 盤上の入力、合法手判定、AI の応手をつなぐ画面対局ループの実装が残っています。 |
+| チェス | Stockfish の取得・起動手順、UCI での単体起動用スクリプト、ルールライブラリ `chess.js` を収録しました。 | 画面で指した手を検証し、Stockfish の応手を盤面と棋譜に反映する対局ループの実装が残っています。 |
+
+統合時の Windows 検証では、将棋の Python テスト103件中93件が成功しました。画面対局の HTTP テスト19件とやねうら王の接続テスト9件はこの93件に含まれます。失敗6件・エラー4件は統合前と同じテストで、実エンジン、シミュレーション環境、Follower の較正ファイル、POSIX の `fcntl` に依存します。別途、Node の UI テスト2本と構成図テスト12件が成功し、3競技のルールライブラリをオフラインで導入して読み込めることも確認しました。[エンジンの導入手順](../README.md#対局エンジンのセットアップ)・[ルールライブラリの一覧](../rules/README.md)
+
 ## 将棋の進捗（要約）
 
 2026-12-07 時点で、将棋の画面対局は合法な移動先の表示までを [PR #7](https://github.com/ichirooo6755/so101_syogi/pull/7)、通常手の確定と AI 応手の記録までを [PR #8](https://github.com/ichirooo6755/so101_syogi/pull/8) で実装した。独立レビューでは試験用 AI で `7g7f` → `3c3d` の棋譜と先手番への復帰を確認した。続いて `codex/shogi-screen-promotion` で盤上の任意成り・不成（`8h2b+` / `8h2b`）および先後の強制成り（`1b1a+` / `1h1i+`）の入力・確定を実装し、試験用 AI（`engine_move` スタブ）による HTTP 試験と Node UI 試験で確認した。実エンジン（Fairy-Stockfish）での一往復は Windows 検証環境（`make`・C++ コンパイラ・WSL・ビルド済み `stockfish` 不在）のため未検証で、持ち駒の打ちと終局までの通し対局は後続の作業とする。
