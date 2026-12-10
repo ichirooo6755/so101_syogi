@@ -15,13 +15,13 @@
     "shogi_vision": "B　着手推定<br/>9×9マスの画像差分",
     "shogi_classifier": "B　駒種・所有者方向・成りの認識<br/>実画像でResNet-18を微調整",
     "shogi_rules": "A　局面・合法手管理<br/>python-shogi",
-    "shogi_ai": "A　将棋AI<br/>Fairy-Stockfish",
+    "shogi_ai": "将棋AI<br/>やねうら王 / USI",
     "shogi_stand": "C　駒台管理の統合<br/>駒種・空きスロット・実測位置",
     "shogi_plan": "C　将棋操作計画の拡張<br/>移動・取り・打ち<br/>裏返し台での成り・成駒戻し",
     "go_vision": "B　交点認識<br/>黒石・白石・空",
     "go_geometry": "B　盤の設定<br/>9路・13路・19路の交点座標",
     "go_rules": "A　局面・ルール管理<br/>捕獲・コウ・パス・終局",
-    "go_ai": "A　囲碁AI<br/>エンジン未選定",
+    "go_ai": "囲碁AI<br/>KataGo / GTP",
     "go_inventory": "C　碁笥・回収先の管理<br/>石の供給位置・アゲハマ置き場",
     "go_plan": "C　囲碁操作計画<br/>着手交点へ配置<br/>捕獲した複数の石を回収",
     "motion_integration": "C　共通搬送・運動学の統合<br/>ChessMotion由来の搬送段階<br/>公式FK・IKとの接続",
@@ -43,7 +43,13 @@
     "screen_reply": "A　画面モード<br/>AI の合法な応手を画面・棋譜に反映",
     "arm_reply": "C　アーム制御<br/>A の予定手を実行し、結果を A へ",
     "physical_observation": "B　盤・駒台等を再観測<br/>観測結果を A へ",
-    "physical_commit": "A　アーム対局モード<br/>予定と一致すれば棋譜を更新<br/>不一致・途中停止なら保留"
+    "physical_commit": "A　アーム対局モード<br/>予定と一致すれば棋譜を更新<br/>不一致・途中停止なら保留",
+    "chess_ai": "チェスAI<br/>Stockfish / UCI<br/>単体起動",
+    "chess_vision": "盤・駒の認識<br/>8×8・白黒6種＋空",
+    "chess_geometry": "盤の設定<br/>8×8のマス座標・駒寸法",
+    "chess_rules": "局面・合法手管理<br/>chess.js",
+    "chess_inventory": "回収先・交換駒管理<br/>捕獲駒・昇格用の駒・ポーン",
+    "chess_plan": "チェス操作計画<br/>移動・取り・キャスリング<br/>アンパッサン・昇格"
   },
   "groups": [
     {
@@ -83,6 +89,18 @@
         "go_inventory",
         "go_plan"
       ]
+    },
+    {
+      "id": "chess",
+      "label": "チェス",
+      "modules": [
+        "chess_vision",
+        "chess_geometry",
+        "chess_rules",
+        "chess_ai",
+        "chess_inventory",
+        "chess_plan"
+      ]
     }
   ],
   "svg": {
@@ -90,9 +108,10 @@
       "support": 300,
       "shogi": 890,
       "go": 1490,
-      "main": 1190
+      "main": 1190,
+      "chess": 2090
     },
-    "width": 1800,
+    "width": 2400,
     "node_width": 500,
     "node_height": 112,
     "row_gap": 150,
@@ -245,6 +264,30 @@
       "physical_commit": {
         "column": "go",
         "row": 5
+      },
+      "chess_ai": {
+        "column": "chess",
+        "row": 15
+      },
+      "chess_vision": {
+        "column": "chess",
+        "row": 12
+      },
+      "chess_geometry": {
+        "column": "chess",
+        "row": 13
+      },
+      "chess_rules": {
+        "column": "chess",
+        "row": 14
+      },
+      "chess_inventory": {
+        "column": "chess",
+        "row": 16
+      },
+      "chess_plan": {
+        "column": "chess",
+        "row": 17
       }
     }
   },
@@ -252,6 +295,8 @@
     "構成図/構成図.md",
     "構成図/構成図.mmd",
     "構成図/構成図.svg",
+    "構成図/構成図.html",
+    "構成図/タグ付き構成図.svg",
     "docs/shogi-go-architecture-plan.json",
     "shogi/docs/shogi-implementation-plan.md"
   ]

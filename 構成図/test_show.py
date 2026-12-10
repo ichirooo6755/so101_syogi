@@ -27,7 +27,7 @@ class DiagramTest(unittest.TestCase):
         self.assertEqual(self.root.resolve().parent, REPO.resolve())
         self.previous_root = show.ROOT
         show.ROOT = self.root
-        for relative in (show.SOURCE, show.CONFIG, show.PLAN):
+        for relative in (show.SOURCE, show.CONFIG, show.PLAN, show.TAG_LAYOUT, show.TAG_TEMPLATE, "構成図/tagged.py"):
             target = self.root / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(REPO / relative, target)
@@ -87,13 +87,50 @@ class DiagramTest(unittest.TestCase):
         node = svg.find(".//{http://www.w3.org/2000/svg}g[@data-module='go_vision']")
         self.assertEqual(node.find("{http://www.w3.org/2000/svg}rect").attrib["fill"], "#123abc")
 
-    def test_open_regenerates_latest_status_and_opens_offline_svg(self):
+    def test_chess_branch_shares_observation_and_motion_with_standalone_ai(self):
+        self.assertEqual([group['id'] for group in self.config['groups']], ['three_game_modes', 'shogi', 'go', 'chess'])
+        group = next(group for group in self.config['groups'] if group['id'] == 'chess')
+        edges = {(edge['from'], edge['to']) for edge in self.data['target_architecture']['edges']
+                 if edge.get('diagram', True)}
+        chain = ['board_tracking', *group['modules'], 'motion_integration']
+        self.assertTrue(set(zip(chain, chain[1:])) <= edges)
+        modules = {module['id']: module for module in self.data['modules']}
+        for ident in group['modules']:
+            if ident == 'chess_ai':
+                self.assertEqual(modules[ident]['status'], 'prototype_unintegrated')
+                self.assertIn('chess/run_stockfish.py', modules[ident]['implementation_paths'])
+            else:
+                self.assertEqual(modules[ident]['status'], 'planned')
+                self.assertEqual(modules[ident]['implementation_paths'], [])
+            self.assertEqual(self.config['svg']['positions'][ident]['column'], 'chess')
+
+    def test_game_engines_and_protocols_are_distinct(self):
+        modules = {module['id']: module for module in self.data['modules']}
+        self.assertEqual((modules['shogi_ai']['selected_engine'], modules['shogi_ai']['protocol']), ('YaneuraOu', 'USI'))
+        self.assertEqual((modules['chess_ai']['selected_engine'], modules['chess_ai']['protocol']), ('Stockfish', 'UCI'))
+        self.assertEqual(modules['go_ai']['selected_engine'], 'KataGo')
+        self.assertEqual(modules['go_ai']['status'], 'prototype_unintegrated')
+        self.assertEqual(modules['go_ai']['protocol'], 'GTP')
+        self.assertIn('go/run_katago.py', modules['go_ai']['implementation_paths'])
+        diagram = show.render_mermaid(self.data, self.config)
+        self.assertIn('やねうら王 / USI', diagram)
+        self.assertIn('Stockfish / UCI', diagram)
+        self.assertIn('囲碁AI<br/>KataGo', diagram)
+        self.assertNotIn('Fairy-Stockfish', diagram)
+        self.assertFalse(self.data['execution_policy']['live_motor_commands_enabled'])
+
+    def test_open_regenerates_latest_status_and_opens_tagged_html(self):
         show.set_status(self.data, "go_vision", "in_progress", "テスト用の変更")
         (self.root / show.SOURCE).write_text(json.dumps(self.data, ensure_ascii=False), encoding="utf-8")
         with patch.object(show.webbrowser, "open", return_value=True) as browser:
             code, _, error = self.run_main(["open"])
         self.assertEqual((code, error), (0, ""))
-        browser.assert_called_once_with((self.root / "構成図/構成図.svg").as_uri())
+        browser.assert_called_once_with((self.root / show.TAG_HTML).as_uri())
+        tagged_html = (self.root / show.TAG_HTML).read_text(encoding="utf-8")
+        self.assertRegex(tagged_html, r'<article [^>]+class="part in_progress"[^>]+data-source-module="go_vision"')
+        tagged_svg = ET.parse(self.root / show.TAG_SVG).getroot()
+        node = tagged_svg.find(".//{http://www.w3.org/2000/svg}g[@data-tags='#囲碁 #盤面認識 #駒石認識']")
+        self.assertEqual(node.attrib["data-status"], "in_progress")
         svg = ET.parse(self.root / "構成図/構成図.svg").getroot()
         node = svg.find(".//{http://www.w3.org/2000/svg}g[@data-module='go_vision']")
         self.assertEqual(node.attrib["data-status"], "in_progress")
