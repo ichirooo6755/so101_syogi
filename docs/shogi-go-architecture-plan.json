@@ -1,21 +1,22 @@
 {
   "schema_version": "1.1.0",
-  "title": "SO-101 将棋・囲碁・チェスのバックエンド構成と共通実装計画",
-  "updated_on": "2026-12-02",
+  "title": "将棋・囲碁・チェスの A・B・C と実盤対局の構成図",
+  "updated_on": "2026-12-03",
   "timezone": "Asia/Tokyo",
   "repository": "https://github.com/ichirooo6755/so101_syogi",
   "source_snapshot": {
     "branch": "main",
-    "commit": "01800a7465432a66d08bee2e9018e23d044ab396",
-    "review_scope": "コード・依存設定・README・実装計画の静的確認。今回の整理で起動・テスト・実機試験は行っていない。"
+    "commit": "17f121af9d1936a37df7d2adc233f40a28e02fc2",
+    "review_scope": "mainの既存構成を基準に、チェス分岐とStockfish選定、将棋のやねうら王への切替を反映。実バイナリ・実機の検証は別。"
   },
-  "document_role": "将棋・囲碁の実装計画とチェスのエンジン起動を含む、構成・状態・接続関係の補助計画",
+  "document_role": "A（対局アプリ）、B（盤面認識）、C（アーム制御）の開発計画と、将棋・囲碁の実盤向け実装状況を記録する。",
   "scope_notes": [
     "完成後の構成案と現在の実装状態を分離する",
     "implementedはソフトウェア実装があることを示し、実機検証完了を示さない",
     "この文書の追加では実装状態や実機送信ゲートを変更しない",
-    "囲碁とチェスはエンジン単体の起動に対応し、対局ループへの接続は計画段階",
-    "技術候補と条件付き学習は採用完了として扱わない"
+    "mainで動作する対局ループは将棋の試作。囲碁・チェスの統合と3競技の盤種識別は計画段階。ルール・エンジンの別ブランチは実装計画を参照。",
+    "技術候補と条件付き学習は採用完了として扱わない",
+    "A・B・Cの目標構成は2026-12-03にmain 4ce1efb と構想を照合。既存要素の進捗記録は各確認日に基づく。"
   ],
   "sources": [
     "README.md",
@@ -26,7 +27,9 @@
     "shogi/docs/shogi-implementation-plan.md",
     "shogi/docs/leader-teaching.md",
     "go/README.md",
-    "chess/README.md"
+    "chess/README.md",
+    "rules/README.md",
+    "shogi/app/shogi_engine.py"
   ],
   "status_definitions": {
     "implemented": {
@@ -192,6 +195,14 @@
       "role": "チェスの設計・Stockfishの起動"
     },
     {
+      "path": "chess",
+      "role": "Stockfishを使うチェスの設計。実装は未着手"
+    },
+    {
+      "path": "rules",
+      "role": "統合版のルールライブラリのnpm配布物とバージョンを管理"
+    },
+    {
       "path": "so101",
       "role": "アーム周辺CAD・台座・組立資料"
     },
@@ -241,6 +252,134 @@
   ],
   "modules": [
     {
+      "id": "board_recognition",
+      "label": "盤面認識・認識モード",
+      "software_group": "B",
+      "status": "planned",
+      "implementation_paths": [],
+      "current": [],
+      "planned": [
+        "カメラで将棋・囲碁・チェスを識別し、位置ごとに駒・石・空・不明を出力する。"
+      ],
+      "progress": {
+        "updated_on": "2026-12-03",
+        "evidence": "3競技の共通構想で新たに定義した機能。main の将棋試作の進捗は個別要素に記録。",
+        "history": []
+      }
+    },
+    {
+      "id": "screen_input",
+      "label": "画面からの着手入力",
+      "software_group": "A",
+      "status": "planned",
+      "implementation_paths": [],
+      "current": [],
+      "planned": [
+        "B・Cを起動せず、盤面または持ち駒をマウスで選び、人の着手を入力する。"
+      ],
+      "progress": {
+        "updated_on": "2026-12-03",
+        "evidence": "3競技の共通構想で新たに定義した機能。main の将棋試作の進捗は個別要素に記録。",
+        "history": []
+      }
+    },
+    {
+      "id": "physical_input",
+      "label": "前回の観測から着手を推定",
+      "software_group": "B",
+      "status": "planned",
+      "implementation_paths": [],
+      "current": [],
+      "planned": [
+        "直前の確定局面に対応する画像と比較する。駒・石、座標、曖昧な候補をAへ送る。"
+      ],
+      "progress": {
+        "updated_on": "2026-12-03",
+        "evidence": "3競技の共通構想で新たに定義した機能。main の将棋試作の進捗は個別要素に記録。",
+        "history": []
+      }
+    },
+    {
+      "id": "game_application",
+      "label": "3競技の対局管理・AI・GUI",
+      "software_group": "A",
+      "status": "planned",
+      "implementation_paths": [],
+      "current": [],
+      "planned": [
+        "画面とBの着手を同じ入口で検証し、確定局面・手番・棋譜を管理する。"
+      ],
+      "progress": {
+        "updated_on": "2026-12-03",
+        "evidence": "3競技の共通構想で新たに定義した機能。main の将棋試作の進捗は個別要素に記録。",
+        "history": []
+      }
+    },
+    {
+      "id": "screen_reply",
+      "label": "画面上での応手確定",
+      "software_group": "A",
+      "status": "planned",
+      "implementation_paths": [],
+      "current": [],
+      "planned": [
+        "画面モードではAIの応手を直ちに確定し、盤面を描き直して次の手番に進む。"
+      ],
+      "progress": {
+        "updated_on": "2026-12-03",
+        "evidence": "3競技の共通構想で新たに定義した機能。main の将棋試作の進捗は個別要素に記録。",
+        "history": []
+      }
+    },
+    {
+      "id": "arm_reply",
+      "label": "予定手の実行と結果の返送",
+      "software_group": "C",
+      "status": "planned",
+      "implementation_paths": [],
+      "current": [],
+      "planned": [
+        "競技と予定手を物理操作に変換し、完了した操作・途中停止をAへ返す。"
+      ],
+      "progress": {
+        "updated_on": "2026-12-03",
+        "evidence": "3競技の共通構想で新たに定義した機能。main の将棋試作の進捗は個別要素に記録。",
+        "history": []
+      }
+    },
+    {
+      "id": "physical_observation",
+      "label": "物理操作後の観測報告",
+      "software_group": "B",
+      "status": "planned",
+      "implementation_paths": [],
+      "current": [],
+      "planned": [
+        "Cの動作後、観測姿勢で盤と必要な駒台・回収先の状態を読み、Aへ返す。"
+      ],
+      "progress": {
+        "updated_on": "2026-12-03",
+        "evidence": "3競技の共通構想で新たに定義した機能。main の将棋試作の進捗は個別要素に記録。",
+        "history": []
+      }
+    },
+    {
+      "id": "physical_commit",
+      "label": "実盤との照合と着手確定",
+      "software_group": "A",
+      "status": "planned",
+      "implementation_paths": [],
+      "current": [],
+      "planned": [
+        "Cの実行結果とBの観測を予定と照合し、一致した手を一度だけ確定する。"
+      ],
+      "progress": {
+        "updated_on": "2026-12-03",
+        "evidence": "3競技の共通構想で新たに定義した機能。main の将棋試作の進捗は個別要素に記録。",
+        "history": []
+      }
+    },
+    {
       "id": "ui_backend",
       "label": "ブラウザ画面・Pythonバックエンド",
       "status": "implemented",
@@ -260,7 +399,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "A"
     },
     {
       "id": "ui_extension",
@@ -269,7 +409,7 @@
       "implementation_paths": [],
       "current": [],
       "planned": [
-        "将棋／囲碁を選択",
+        "Aで将棋・囲碁・チェスと画面／アーム対局モードを選択する。",
         "実機停止と一時停止・再開を区別",
         "較正・教示・モーター・シミュレーションを設定画面へ整理"
       ],
@@ -277,7 +417,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "A"
     },
     {
       "id": "camera",
@@ -302,7 +443,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "B"
     },
     {
       "id": "image_guard",
@@ -322,7 +464,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "B"
     },
     {
       "id": "board_tracking",
@@ -347,7 +490,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "B"
     },
     {
       "id": "shogi_vision",
@@ -369,7 +513,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "B"
     },
     {
       "id": "shogi_classifier",
@@ -388,7 +533,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "B"
     },
     {
       "id": "shogi_rules",
@@ -402,13 +548,16 @@
         "python-shogiで手番・持ち駒・合法手・終局・SFENを管理"
       ],
       "planned": [
+        "統合版ではtsshogiで着手・成り・持ち駒の合法性と、棋譜履歴からの千日手・連続王手を判定",
         "特殊ルールと反復局面のライブラリ対応範囲を確認して試験"
       ],
+      "selected_library": "tsshogi",
       "progress": {
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "A"
     },
     {
       "id": "shogi_ai",
@@ -424,12 +573,17 @@
         "現行の探索指定はgo movetime 500",
         "腕の到達範囲でAIの合法手候補を除外しない"
       ],
-      "planned": [],
+      "planned": [
+        "導入した実バイナリ・対応する評価関数で起動と応手を検証"
+      ],
       "progress": {
         "updated_on": "2026-12-02",
         "evidence": "GitHub Releasesから本体とHáo評価関数を取得する構成。将棋GUIのUSI接続を実装。",
         "history": []
-      }
+      },
+      "software_group": "A",
+      "selected_engine": "YaneuraOu",
+      "protocol": "USI"
     },
     {
       "id": "shogi_stand",
@@ -452,7 +606,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "C"
     },
     {
       "id": "shogi_plan",
@@ -476,7 +631,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "C"
     },
     {
       "id": "go_vision",
@@ -493,7 +649,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "B"
     },
     {
       "id": "go_geometry",
@@ -511,7 +668,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "B"
     },
     {
       "id": "go_rules",
@@ -520,16 +678,17 @@
       "implementation_paths": [],
       "current": [],
       "planned": [
-        "着手履歴・捕獲・コウ・パス・終局・地を管理",
-        "採用ルールとルールエンジンを選定"
+        "Sabakiの@sabaki/go-boardで盤面・捕獲・自殺手・単純コウを判定",
+        "着手履歴・パス・スーパーコウ・終局・地を採用ルールに従って管理"
       ],
       "game": "go",
-      "selection_status": "未選定",
+      "selected_library": "@sabaki/go-board",
       "progress": {
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "A"
     },
     {
       "id": "go_ai",
@@ -554,7 +713,9 @@
         "updated_on": "2026-12-02",
         "evidence": "GitHub Releasesから本体とモデルを取得する構成。GTPとJSON Analysisの単体起動コードを追加。",
         "history": []
-      }
+      },
+      "software_group": "A",
+      "protocol": "GTP"
     },
     {
       "id": "go_inventory",
@@ -571,7 +732,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "C"
     },
     {
       "id": "go_plan",
@@ -589,7 +751,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "C"
     },
     {
       "id": "chess_ai",
@@ -631,12 +794,13 @@
         "so-arm101-chess-robot ChessMotion / ArmBackend / MockArm",
         "LeRobot RobotKinematics / Placo"
       ],
-      "selection_note": "将棋計画の採用・参照先。囲碁への共通化は本構成案",
+      "selection_note": "将棋計画の採用・参照先。囲碁・チェスへの共通化は本構成案",
       "progress": {
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "C"
     },
     {
       "id": "simulation",
@@ -660,7 +824,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "C"
     },
     {
       "id": "lerobot_control",
@@ -682,7 +847,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "C"
     },
     {
       "id": "live_gate",
@@ -705,7 +871,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "C"
     },
     {
       "id": "execution_monitor",
@@ -722,7 +889,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "C"
     },
     {
       "id": "post_action_verify",
@@ -738,7 +906,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "B"
     },
     {
       "id": "commit_record",
@@ -748,6 +917,7 @@
       "current": [],
       "planned": [
         "物理状態の照合に成功した後だけAIの着手を確定",
+        "棋譜は対局ごとに保存し、囲碁はSGF（.sgf）、将棋はKIF（.kifまたはUTF-8の.kifu）、チェスはPGN（.pgn）を使う",
         "棋譜と実行記録を保存し、次の手番へ移る"
       ],
       "existing_manual_path": "現行APIには人による確認後のconfirm_aiがあるが、自動照合と永続棋譜保存は未実装",
@@ -755,7 +925,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "A"
     },
     {
       "id": "recovery",
@@ -772,7 +943,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "A"
     },
     {
       "id": "hardware_models",
@@ -797,7 +969,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "C"
     },
     {
       "id": "teaching_snapshots",
@@ -818,7 +991,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "C"
     },
     {
       "id": "continuous_teaching",
@@ -835,7 +1009,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "C"
     },
     {
       "id": "skill_learning",
@@ -857,7 +1032,8 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
-      }
+      },
+      "software_group": "C"
     },
     {
       "id": "file_store",
@@ -872,7 +1048,7 @@
         "計画・シミュレーション結果はshogi/simulation/runs/へ出力"
       ],
       "planned": [
-        "棋譜・操作途中状態・試験識別情報の永続保存を追加"
+        "操作途中状態・試験識別情報の永続保存を追加。棋譜ファイルの形式は着手確定・棋譜保存の計画に従う"
       ],
       "excluded_from_repository": [
         "大容量の学習run・動画・重み",
@@ -884,14 +1060,117 @@
         "updated_on": "2026-11-11",
         "evidence": "初期棚卸し: 01800a7465432a66d08bee2e9018e23d044ab396 のコード・計画を静的確認。起動・実機試験による完了判定ではない。",
         "history": []
+      },
+      "software_group": "A"
+    },
+    {
+      "id": "chess_vision",
+      "label": "チェスの盤・駒認識",
+      "status": "planned",
+      "implementation_paths": [],
+      "current": [],
+      "planned": [
+        "盤補正後に白黒6駒種と空を識別",
+        "遮蔽・持ち上げ途中を棄却し、直前局面と照合"
+      ],
+      "game": "chess",
+      "progress": {
+        "updated_on": "2026-11-11",
+        "evidence": "2026-11-11のユーザー指定でチェス分岐を追加。設計とエンジン選定のみで、実装・対局試験は未実施。",
+        "history": []
+      }
+    },
+    {
+      "id": "chess_geometry",
+      "label": "チェス盤のマス座標",
+      "status": "planned",
+      "implementation_paths": [],
+      "current": [],
+      "planned": [
+        "実盤・全駒種・把持位置を実測",
+        "全64マス、回収先、昇格用交換駒への到達と隣接駒への干渉を評価"
+      ],
+      "game": "chess",
+      "progress": {
+        "updated_on": "2026-11-11",
+        "evidence": "2026-11-11のユーザー指定でチェス分岐を追加。設計とエンジン選定のみで、実装・対局試験は未実施。",
+        "history": []
+      }
+    },
+    {
+      "id": "chess_rules",
+      "label": "チェスの局面・ルール管理",
+      "status": "planned",
+      "implementation_paths": [],
+      "current": [],
+      "planned": [
+        "chess.jsでFENと着手履歴を扱い、キャスリング・アンパッサン・昇格を含む合法手を生成・検証",
+        "詰みや反復の検出を利用し、引き分けの確定条件を対局管理で扱う"
+      ],
+      "game": "chess",
+      "progress": {
+        "updated_on": "2026-11-11",
+        "evidence": "2026-11-11のユーザー指定でチェス分岐を追加。設計とエンジン選定のみで、実装・対局試験は未実施。",
+        "history": []
+      },
+      "selected_library": "chess.js"
+    },
+    {
+      "id": "chess_inventory",
+      "label": "チェスの回収先・交換駒管理",
+      "status": "planned",
+      "implementation_paths": [],
+      "current": [],
+      "planned": [
+        "捕獲駒の回収先を実測・管理",
+        "昇格用交換駒と取り外したポーンの置き場、途中状態を管理"
+      ],
+      "game": "chess",
+      "progress": {
+        "updated_on": "2026-11-11",
+        "evidence": "2026-11-11のユーザー指定でチェス分岐を追加。設計とエンジン選定のみで、実装・対局試験は未実施。",
+        "history": []
+      }
+    },
+    {
+      "id": "chess_plan",
+      "label": "チェス操作計画",
+      "status": "planned",
+      "implementation_paths": [],
+      "current": [],
+      "planned": [
+        "通常移動・取りを共通搬送へ変換",
+        "キャスリングでキングとルークを移動",
+        "アンパッサンで移動先以外の駒を回収",
+        "昇格でポーンを交換し、途中状態から復旧可能にする"
+      ],
+      "game": "chess",
+      "progress": {
+        "updated_on": "2026-11-11",
+        "evidence": "2026-11-11のユーザー指定でチェス分岐を追加。設計とエンジン選定のみで、実装・対局試験は未実施。",
+        "history": []
       }
     }
   ],
   "target_architecture": {
     "direction": "top_to_bottom",
-    "layout": "共通の観測処理から将棋・囲碁へ分岐し、共通搬送・制御・再確認へ合流する。チェスAIは単体起動の構成。",
+    "layout": "3競技共通の上位構成では画面入力とBの観測がAに合流し、A内の画面対局とCを使う実盤対局に分かれる。将棋・囲碁の実盤向け詳細は別のノード群で示す。",
     "edge_semantics": "edgesは完成を目指す構成の接続関係であり、現在全て接続済みという意味ではない。",
     "groups": [
+      {
+        "id": "three_game_modes",
+        "label": "将棋・囲碁・チェスの共通構成（開発目標）",
+        "modules": [
+          "board_recognition",
+          "screen_input",
+          "physical_input",
+          "game_application",
+          "screen_reply",
+          "arm_reply",
+          "physical_observation",
+          "physical_commit"
+        ]
+      },
       {
         "id": "shared",
         "label": "共通",
@@ -944,11 +1223,56 @@
         "id": "chess",
         "label": "チェス",
         "modules": [
-          "chess_ai"
+          "chess_vision",
+          "chess_geometry",
+          "chess_rules",
+          "chess_ai",
+          "chess_inventory",
+          "chess_plan"
         ]
       }
     ],
     "edges": [
+      {
+        "from": "board_recognition",
+        "to": "physical_input",
+        "relationship": "board_observation"
+      },
+      {
+        "from": "screen_input",
+        "to": "game_application",
+        "relationship": "mouse_move"
+      },
+      {
+        "from": "physical_input",
+        "to": "game_application",
+        "relationship": "observed_move_candidates"
+      },
+      {
+        "from": "game_application",
+        "to": "screen_reply",
+        "relationship": "screen_mode"
+      },
+      {
+        "from": "game_application",
+        "to": "arm_reply",
+        "relationship": "arm_mode_planned_move"
+      },
+      {
+        "from": "arm_reply",
+        "to": "physical_observation",
+        "relationship": "after_motion"
+      },
+      {
+        "from": "arm_reply",
+        "to": "physical_commit",
+        "relationship": "execution_result"
+      },
+      {
+        "from": "physical_observation",
+        "to": "physical_commit",
+        "relationship": "observed_position"
+      },
       {
         "from": "ui_backend",
         "to": "ui_extension",
@@ -1099,12 +1423,47 @@
         "to": "file_store",
         "relationship": "persistence",
         "diagram": false
+      },
+      {
+        "from": "board_tracking",
+        "to": "chess_vision",
+        "relationship": "target_flow"
+      },
+      {
+        "from": "chess_vision",
+        "to": "chess_geometry",
+        "relationship": "target_flow"
+      },
+      {
+        "from": "chess_geometry",
+        "to": "chess_rules",
+        "relationship": "target_flow"
+      },
+      {
+        "from": "chess_rules",
+        "to": "chess_ai",
+        "relationship": "target_flow"
+      },
+      {
+        "from": "chess_ai",
+        "to": "chess_inventory",
+        "relationship": "target_flow"
+      },
+      {
+        "from": "chess_inventory",
+        "to": "chess_plan",
+        "relationship": "target_flow"
+      },
+      {
+        "from": "chess_plan",
+        "to": "motion_integration",
+        "relationship": "target_flow"
       }
     ],
     "diagram": {
       "format": "mermaid",
       "direction": "TB",
-      "source": "flowchart TB\n    ui_backend[\"ブラウザ画面・Python API<br/>対局操作・状態表示・JSON保存\"]\n    ui_extension[\"画面の拡張<br/>ゲーム選択・実機停止・較正設定\"]\n    camera[\"撮影・四隅検出・画像補正<br/>XIAO USB / Wi-Fi / Mac\"]\n    image_guard[\"手・遮蔽・画像鮮度の確認<br/>MediaPipe等は採用候補\"]\n    board_tracking[\"実測較正・盤追従の統合<br/>レンズ・ロボット座標・観測姿勢\"]\n    motion_integration[\"共通搬送・運動学の統合<br/>ChessMotion由来の搬送段階<br/>公式FK・IKとの接続\"]\n    simulation[\"MuJoCoで経路・接触を評価<br/>延長腕・実測寸法・周囲の駒や石へ対応\"]\n    lerobot_control[\"公式LeRobot実機経路の統合<br/>関節較正・速度・追従誤差・通信停止監視\"]\n    live_gate[\"実機送信ゲート<br/>現在は送信停止\"]\n    execution_monitor[\"検証後の実機操作<br/>近接補正・把持・解放を段階ごとに確認\"]\n    post_action_verify[\"観測姿勢へ戻り再撮影<br/>盤・駒台・石を予定状態と照合\"]\n    commit_record[\"一致：着手確定・棋譜保存<br/>次の手番へ\"]\n    recovery[\"不一致：停止・再撮影<br/>途中状態を記録して復旧\"]\n    hardware_models[\"機械・モデルの整備<br/>上腕延長の選定・爪・カメラ取付<br/>CAD・URDF・MuJoCoの寸法統一\"]\n    teaching_snapshots[\"静止4姿勢の教示記録\"]\n    continuous_teaching[\"Leader追従・連続教示<br/>画像・関節角・指令を同期記録\"]\n    skill_learning[\"教示を経路候補へ利用<br/>必要時だけ短い動作をACTで学習\"]\n    subgraph shogi[\"将棋\"]\n        direction TB\n        shogi_vision[\"着手推定<br/>9×9マスの画像差分\"]\n        shogi_classifier[\"駒種・所有者方向・成りの認識<br/>実画像でResNet-18を微調整\"]\n        shogi_rules[\"局面・合法手管理<br/>python-shogi\"]\n        shogi_ai[\"将棋AI<br/>やねうら王 / USI\"]\n        shogi_stand[\"駒台管理の統合<br/>駒種・空きスロット・実測位置\"]\n        shogi_plan[\"将棋操作計画の拡張<br/>移動・取り・打ち<br/>裏返し台での成り・成駒戻し\"]\n    end\n    subgraph go[\"囲碁\"]\n        direction TB\n        go_vision[\"交点認識<br/>黒石・白石・空\"]\n        go_geometry[\"盤の設定<br/>9路・13路・19路の交点座標\"]\n        go_rules[\"局面・ルール管理<br/>捕獲・コウ・パス・終局\"]\n        go_ai[\"囲碁AI<br/>KataGo / GTP\"]\n        go_inventory[\"碁笥・回収先の管理<br/>石の供給位置・アゲハマ置き場\"]\n        go_plan[\"囲碁操作計画<br/>着手交点へ配置<br/>捕獲した複数の石を回収\"]\n    end\n    subgraph chess[\"チェス\"]\n        direction TB\n        chess_ai[\"チェスAI<br/>Stockfish / UCI<br/>単体起動\"]\n    end\n    ui_backend --> ui_extension\n    ui_extension --> camera\n    camera --> image_guard\n    image_guard --> board_tracking\n    board_tracking --> shogi_vision\n    board_tracking --> go_vision\n    shogi_vision --> shogi_classifier\n    shogi_classifier --> shogi_rules\n    shogi_rules --> shogi_ai\n    shogi_ai --> shogi_stand\n    shogi_stand --> shogi_plan\n    go_vision --> go_geometry\n    go_geometry --> go_rules\n    go_rules --> go_ai\n    go_ai --> go_inventory\n    go_inventory --> go_plan\n    shogi_plan --> motion_integration\n    go_plan --> motion_integration\n    motion_integration --> simulation\n    simulation --> lerobot_control\n    lerobot_control --> live_gate\n    live_gate --> execution_monitor\n    execution_monitor --> post_action_verify\n    post_action_verify --> commit_record\n    post_action_verify --> recovery\n    hardware_models --> simulation\n    teaching_snapshots --> continuous_teaching\n    continuous_teaching --> skill_learning\n    skill_learning --> motion_integration\n    classDef implemented fill:#ffffff,stroke:#64748b,stroke-width:1.5px;\n    class ui_backend,camera,shogi_vision,shogi_rules,shogi_ai,live_gate,teaching_snapshots implemented;\n    classDef prototype_unintegrated fill:#fff3df,stroke:#d18a21,stroke-width:2px;\n    class board_tracking,shogi_stand,shogi_plan,go_ai,chess_ai,simulation,lerobot_control,hardware_models prototype_unintegrated;\n    classDef planned fill:#eaf5ff,stroke:#2684c7,stroke-width:2px,stroke-dasharray:5 5;\n    class ui_extension,image_guard,shogi_classifier,go_vision,go_geometry,go_rules,go_inventory,go_plan,motion_integration,execution_monitor,post_action_verify,commit_record,recovery,continuous_teaching,skill_learning planned;\n    classDef in_progress fill:#fff8cc,stroke:#b89b18,stroke-width:2px;\n    classDef software_verified fill:#e3f6e8,stroke:#33844a,stroke-width:2px;\n    classDef hardware_verified fill:#bce8c9,stroke:#146b36,stroke-width:2.5px;\n    classDef blocked fill:#ffe2e2,stroke:#c34141,stroke-width:2px;",
+      "source": "flowchart TB\n    ui_backend[\"A　ブラウザ画面・Python API<br/>対局操作・状態表示・JSON保存\"]\n    ui_extension[\"A　画面の拡張<br/>ゲーム選択・実機停止・較正設定\"]\n    camera[\"B　撮影・四隅検出・画像補正<br/>XIAO USB / Wi-Fi / Mac\"]\n    image_guard[\"B　手・遮蔽・画像鮮度の確認<br/>MediaPipe等は採用候補\"]\n    board_tracking[\"B　実測較正・盤追従の統合<br/>レンズ・ロボット座標・観測姿勢\"]\n    motion_integration[\"C　共通搬送・運動学の統合<br/>ChessMotion由来の搬送段階<br/>公式FK・IKとの接続\"]\n    simulation[\"C　MuJoCoで経路・接触を評価<br/>延長腕・実測寸法・周囲の駒や石へ対応\"]\n    lerobot_control[\"C　公式LeRobot実機経路の統合<br/>関節較正・速度・追従誤差・通信停止監視\"]\n    live_gate[\"C　実機送信ゲート<br/>現在は送信停止\"]\n    execution_monitor[\"C　検証後の実機操作<br/>近接補正・把持・解放を段階ごとに確認\"]\n    post_action_verify[\"B　観測姿勢へ戻り再撮影<br/>盤・駒台・石を予定状態と照合\"]\n    commit_record[\"A　一致：着手確定・棋譜保存<br/>次の手番へ\"]\n    recovery[\"A　不一致：停止・再撮影<br/>途中状態を記録して復旧\"]\n    hardware_models[\"C　機械・モデルの整備<br/>上腕延長の選定・爪・カメラ取付<br/>CAD・URDF・MuJoCoの寸法統一\"]\n    teaching_snapshots[\"C　静止4姿勢の教示記録\"]\n    continuous_teaching[\"C　Leader追従・連続教示<br/>画像・関節角・指令を同期記録\"]\n    skill_learning[\"C　教示を経路候補へ利用<br/>必要時だけ短い動作をACTで学習\"]\n    subgraph three_game_modes[\"将棋・囲碁・チェスの共通構成（開発目標）\"]\n        direction TB\n        board_recognition[\"B　認識モード<br/>盤種と全マス・交点の駒や石を識別<br/>単独でも配置を出力\"]\n        screen_input[\"A　画面モード<br/>盤上でマウスによる着手\"]\n        physical_input[\"B　アーム対局モード<br/>前回の観測と比較し着手候補を A へ\"]\n        game_application[\"A　対局アプリ<br/>共通の着手受付・ルール判定・局面管理<br/>競技別 AI の応手を取得\"]\n        screen_reply[\"A　画面モード<br/>AI の合法な応手を画面・棋譜に反映\"]\n        arm_reply[\"C　アーム制御<br/>A の予定手を実行し、結果を A へ\"]\n        physical_observation[\"B　盤・駒台等を再観測<br/>観測結果を A へ\"]\n        physical_commit[\"A　アーム対局モード<br/>予定と一致すれば棋譜を更新<br/>不一致・途中停止なら保留\"]\n    end\n    subgraph shogi[\"将棋\"]\n        direction TB\n        shogi_vision[\"B　着手推定<br/>9×9マスの画像差分\"]\n        shogi_classifier[\"B　駒種・所有者方向・成りの認識<br/>実画像でResNet-18を微調整\"]\n        shogi_rules[\"A　局面・合法手管理<br/>python-shogi\"]\n        shogi_ai[\"将棋AI<br/>やねうら王 / USI\"]\n        shogi_stand[\"C　駒台管理の統合<br/>駒種・空きスロット・実測位置\"]\n        shogi_plan[\"C　将棋操作計画の拡張<br/>移動・取り・打ち<br/>裏返し台での成り・成駒戻し\"]\n    end\n    subgraph go[\"囲碁\"]\n        direction TB\n        go_vision[\"B　交点認識<br/>黒石・白石・空\"]\n        go_geometry[\"B　盤の設定<br/>9路・13路・19路の交点座標\"]\n        go_rules[\"A　局面・ルール管理<br/>捕獲・コウ・パス・終局\"]\n        go_ai[\"囲碁AI<br/>KataGo / GTP\"]\n        go_inventory[\"C　碁笥・回収先の管理<br/>石の供給位置・アゲハマ置き場\"]\n        go_plan[\"C　囲碁操作計画<br/>着手交点へ配置<br/>捕獲した複数の石を回収\"]\n    end\n    subgraph chess[\"チェス\"]\n        direction TB\n        chess_vision[\"盤・駒の認識<br/>8×8・白黒6種＋空\"]\n        chess_geometry[\"盤の設定<br/>8×8のマス座標・駒寸法\"]\n        chess_rules[\"局面・合法手管理<br/>chess.js\"]\n        chess_ai[\"チェスAI<br/>Stockfish / UCI<br/>単体起動\"]\n        chess_inventory[\"回収先・交換駒管理<br/>捕獲駒・昇格用の駒・ポーン\"]\n        chess_plan[\"チェス操作計画<br/>移動・取り・キャスリング<br/>アンパッサン・昇格\"]\n    end\n    board_recognition --> physical_input\n    screen_input --> game_application\n    physical_input --> game_application\n    game_application --> screen_reply\n    game_application --> arm_reply\n    arm_reply --> physical_observation\n    arm_reply --> physical_commit\n    physical_observation --> physical_commit\n    ui_backend --> ui_extension\n    ui_extension --> camera\n    camera --> image_guard\n    image_guard --> board_tracking\n    board_tracking --> shogi_vision\n    board_tracking --> go_vision\n    shogi_vision --> shogi_classifier\n    shogi_classifier --> shogi_rules\n    shogi_rules --> shogi_ai\n    shogi_ai --> shogi_stand\n    shogi_stand --> shogi_plan\n    go_vision --> go_geometry\n    go_geometry --> go_rules\n    go_rules --> go_ai\n    go_ai --> go_inventory\n    go_inventory --> go_plan\n    shogi_plan --> motion_integration\n    go_plan --> motion_integration\n    motion_integration --> simulation\n    simulation --> lerobot_control\n    lerobot_control --> live_gate\n    live_gate --> execution_monitor\n    execution_monitor --> post_action_verify\n    post_action_verify --> commit_record\n    post_action_verify --> recovery\n    hardware_models --> simulation\n    teaching_snapshots --> continuous_teaching\n    continuous_teaching --> skill_learning\n    skill_learning --> motion_integration\n    board_tracking --> chess_vision\n    chess_vision --> chess_geometry\n    chess_geometry --> chess_rules\n    chess_rules --> chess_ai\n    chess_ai --> chess_inventory\n    chess_inventory --> chess_plan\n    chess_plan --> motion_integration\n    classDef implemented fill:#ffffff,stroke:#64748b,stroke-width:1.5px;\n    class ui_backend,camera,shogi_vision,shogi_rules,shogi_ai,live_gate,teaching_snapshots implemented;\n    classDef prototype_unintegrated fill:#fff3df,stroke:#d18a21,stroke-width:2px;\n    class board_tracking,shogi_stand,shogi_plan,go_ai,chess_ai,simulation,lerobot_control,hardware_models prototype_unintegrated;\n    classDef planned fill:#eaf5ff,stroke:#2684c7,stroke-width:2px,stroke-dasharray:5 5;\n    class board_recognition,screen_input,physical_input,game_application,screen_reply,arm_reply,physical_observation,physical_commit,ui_extension,image_guard,shogi_classifier,go_vision,go_geometry,go_rules,go_inventory,go_plan,motion_integration,execution_monitor,post_action_verify,commit_record,recovery,continuous_teaching,skill_learning,chess_vision,chess_geometry,chess_rules,chess_inventory,chess_plan planned;\n    classDef in_progress fill:#fff8cc,stroke:#b89b18,stroke-width:2px;\n    classDef software_verified fill:#e3f6e8,stroke:#33844a,stroke-width:2px;\n    classDef hardware_verified fill:#bce8c9,stroke:#146b36,stroke-width:2.5px;\n    classDef blocked fill:#ffe2e2,stroke:#c34141,stroke-width:2px;",
       "note": "show.pyがmodules[].statusと図設定.jsonから自動生成する。手で色やsourceを書き換えない。file_storeはui_backendのJSON保存に集約。"
     }
   },
@@ -1112,13 +1471,13 @@
     "live_motor_commands_enabled": false,
     "current_gate": "robot_arm.Arm._connectとGUIの実機有効化が拒否する。",
     "target_sequence": [
-      "新しい画像で盤と手を確認",
-      "人の着手を合法手と照合",
+      "アーム対局モードでBが新しい画像を前回の観測と比較し、人の手の候補をAへ送る",
+      "Aが画面モードと共通のルールで合法性を確定",
       "AIの応手を予定として記録",
       "駒台・碁笥・回収先を含め操作列を作成",
       "全経路と現在の実機状態を検査",
-      "検証済み実機経路で実行し各段階を確認",
-      "観測姿勢へ戻り盤と在庫を再照合",
+      "Cが検証済み実機経路で実行し、完了・途中停止をAに報告",
+      "Bが盤と駒台・回収先を再観測し、Aが予定と照合",
       "一致時だけ局面を確定し棋譜を保存",
       "不一致時は停止し途中状態から復旧"
     ],
@@ -1128,6 +1487,15 @@
       "盤ずれと別置きの駒台・回収先の移動を混同しない",
       "学習ポリシーにも同じ関節・速度・接触制約を適用する",
       "通信再接続や再試行で同じ対象を二重操作しない"
+    ],
+    "screen_mode": [
+      "Aがマウス入力を合法手と照合",
+      "人の手を確定しAIに局面を渡す",
+      "AIの合法な応手を盤面と棋譜に反映して次の手番へ進む"
+    ],
+    "recognition_mode": [
+      "B単独で盤種と全マス・交点の駒・石・空を認識",
+      "座標付きで出力し、読み取れない位置は不明とする"
     ]
   },
   "implementation_order": {
@@ -1224,7 +1592,7 @@
         "title": "認識・局面管理",
         "work": [
           "黒石・白石・空を判定",
-          "捕獲・コウ・パス・終局を含め局面とAIを検証"
+          "KataGoを接続し、捕獲・コウ・パス・終局を含めて局面管理とAIの応手を検証"
         ]
       },
       {
@@ -1244,17 +1612,58 @@
         ]
       }
     ],
-    "learning_policy": "幾何・機械・較正・認識の不具合を切り分けた後、必要な短い動作に教示と学習を追加する。"
+    "learning_policy": "幾何・機械・較正・認識の不具合を切り分けた後、必要な短い動作に教示と学習を追加する。",
+    "software_stages": [
+      "Aの画面モードでマウス入力から終局まで検証（将棋から囲碁・チェスへ）",
+      "B単独で3競技の盤種・配置を正解画像と照合",
+      "Bとマウスからの同じ着手でAの局面・手番・棋譜が一致",
+      "AからCへ予定手を送り、実行結果とBの再観測で確定・復旧を検証"
+    ],
+    "chess_stages": [
+      {
+        "id": "chess_0",
+        "title": "盤と駒の実測",
+        "work": [
+          "8×8盤、全駒種、回収先、昇格用交換駒を実測して到達性を評価"
+        ]
+      },
+      {
+        "id": "chess_1",
+        "title": "局面・認識・Stockfish",
+        "work": [
+          "駒認識とFEN・着手履歴を統合",
+          "Stockfish/UCIと合法手、特殊手、引き分け・終局を検証"
+        ]
+      },
+      {
+        "id": "chess_2",
+        "title": "搬送・特殊操作",
+        "work": [
+          "移動・取り・キャスリング・アンパッサン・昇格と隣接駒への干渉を評価"
+        ]
+      },
+      {
+        "id": "chess_3",
+        "title": "実機統合・復旧",
+        "work": [
+          "共通の関節制御・較正・停止の実機ゲート通過後に試験",
+          "操作後照合と途中状態からの復旧を含めて対局を評価"
+        ]
+      }
+    ]
   },
   "validation_scope": {
     "performed_for_this_document": [
       "JSON構文の検証",
       "モジュールID・接続参照・グループ・実装パス・リンクの整合性確認",
-      "JSONと計画内Mermaid図の一致確認"
+      "JSONと計画内Mermaid図の一致確認",
+      "構成図コマンドの単体テスト12件に合格（3分岐・色・同期・SVGのノード/接続交差を含む）",
+      "やねうら王USIアダプターのモック単体テスト8件に合格（実バイナリは未使用）"
     ],
     "not_performed": [
-      "アプリの起動",
-      "既存テストスイートの再実行",
+      "将棋GUIの起動",
+      "将棋GUI・シミュレーションの既存スイート全体の再実行",
+      "やねうら王・Stockfishの実バイナリと評価関数の試験",
       "実機・カメラ・学習の試験"
     ]
   },

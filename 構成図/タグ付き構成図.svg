@@ -1,0 +1,667 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 4490" role="img" aria-labelledby="diagram-title"><title id="diagram-title">将棋・囲碁・チェスの A・B・C と実盤対局の構成図</title><rect width="1440" height="4490" fill="#f8fafc"/><defs><marker id="arrow" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#526578"/></marker></defs><g font-family="sans-serif" fill="#172536">
+<text x="30" y="37" font-size="27" font-weight="700">将棋・囲碁・チェスの A・B・C と実盤対局の構成図</text>
+<text x="30" y="66" font-size="16" font-weight="400">進捗更新日 2026-12-03 ／ 実機送信ゲート 停止</text>
+<rect x="30" y="84" width="16" height="16" rx="2" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+<text x="53" y="98" font-size="14" font-weight="400">既存実装</text>
+<rect x="205" y="84" width="16" height="16" rx="2" fill="#fff3df" stroke="#d18a21" stroke-width="2"/>
+<text x="228" y="98" font-size="14" font-weight="400">試作あり・統合待ち</text>
+<rect x="380" y="84" width="16" height="16" rx="2" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="403" y="98" font-size="14" font-weight="400">未実装・予定</text>
+<rect x="555" y="84" width="16" height="16" rx="2" fill="#fff8cc" stroke="#b89b18" stroke-width="2"/>
+<text x="578" y="98" font-size="14" font-weight="400">実装中</text>
+<rect x="730" y="84" width="16" height="16" rx="2" fill="#e3f6e8" stroke="#33844a" stroke-width="2"/>
+<text x="753" y="98" font-size="14" font-weight="400">ソフトウェア検証済み</text>
+<rect x="905" y="84" width="16" height="16" rx="2" fill="#bce8c9" stroke="#146b36" stroke-width="2.5"/>
+<text x="928" y="98" font-size="14" font-weight="400">実機検証済み</text>
+<rect x="1080" y="84" width="16" height="16" rx="2" fill="#ffe2e2" stroke="#c34141" stroke-width="2"/>
+<text x="1103" y="98" font-size="14" font-weight="400">課題で停止</text>
+<rect x="1255" y="84" width="16" height="16" rx="2" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="1278" y="98" font-size="14" font-weight="400">細分案</text>
+<text x="30" y="141" font-size="21" font-weight="700">#対局管理</text>
+<text x="30.0" y="175" font-size="17" font-weight="650">ブラウザ画面・Python API</text>
+<g data-tags="#統合 #対局管理 #対局操作" data-status="implemented"><title>#統合 #対局管理 #対局操作</title>
+<rect x="30.0" y="184" width="450.6666666666667" height="72" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+<text x="42.0" y="203" font-size="13" font-weight="600">#統合 #対局操作</text>
+<text x="42.0" y="226" font-size="19" font-weight="600">対局操作</text>
+<text x="42.0" y="247" font-size="16" font-weight="400">対象盤の対局を開始・操作する。</text>
+</g>
+<g data-tags="#統合 #対局管理 #状態表示" data-status="review"><title>#統合 #対局管理 #状態表示</title>
+<rect x="30.0" y="263" width="450.6666666666667" height="91" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="42.0" y="282" font-size="13" font-weight="600">#統合 #状態表示</text>
+<text x="42.0" y="305" font-size="19" font-weight="600">状態表示</text>
+<text x="42.0" y="326" font-size="16" font-weight="400">盤ごとの手番・認識結果・AI思考・アーム待ちを表示す</text>
+<text x="42.0" y="345" font-size="16" font-weight="400">る。</text>
+</g>
+<g data-tags="#統合 #対局管理 #API振り分け" data-status="implemented"><title>#統合 #対局管理 #API振り分け</title>
+<rect x="30.0" y="361" width="450.6666666666667" height="72" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+<text x="42.0" y="380" font-size="13" font-weight="600">#統合 #API振り分け</text>
+<text x="42.0" y="403" font-size="19" font-weight="600">API振り分け</text>
+<text x="42.0" y="424" font-size="16" font-weight="400">画面の操作を対象盤と処理に渡す。</text>
+</g>
+<g data-tags="#統合 #対局管理 #ローカル保存" data-status="implemented"><title>#統合 #対局管理 #ローカル保存</title>
+<rect x="30.0" y="440" width="450.6666666666667" height="91" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+<text x="42.0" y="459" font-size="13" font-weight="600">#統合 #ローカル保存</text>
+<text x="42.0" y="482" font-size="19" font-weight="600">ローカル保存</text>
+<text x="42.0" y="503" font-size="16" font-weight="400">教示をJSONに保存する。棋譜・復旧用の途中状態の永続</text>
+<text x="42.0" y="522" font-size="16" font-weight="400">保存は追加予定。</text>
+</g>
+<text x="494.6666666666667" y="175" font-size="17" font-weight="650">画面の拡張</text>
+<g data-tags="#統合 #対局管理 #ゲームと盤の選択" data-status="planned"><title>#統合 #対局管理 #ゲームと盤の選択</title>
+<rect x="494.6666666666667" y="184" width="450.6666666666667" height="72" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="506.6666666666667" y="203" font-size="13" font-weight="600">#統合 #ゲームと盤の選択</text>
+<text x="506.6666666666667" y="226" font-size="19" font-weight="600">ゲームと盤の選択</text>
+<text x="506.6666666666667" y="247" font-size="16" font-weight="400">チェス・囲碁・将棋から対象のゲームと盤を選ぶ。</text>
+</g>
+<g data-tags="#統合 #対局管理 #対局一時停止" data-status="planned"><title>#統合 #対局管理 #対局一時停止</title>
+<rect x="494.6666666666667" y="263" width="450.6666666666667" height="72" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="506.6666666666667" y="282" font-size="13" font-weight="600">#統合 #対局一時停止</text>
+<text x="506.6666666666667" y="305" font-size="19" font-weight="600">対局一時停止</text>
+<text x="506.6666666666667" y="326" font-size="16" font-weight="400">指定した盤の対局を一時停止・再開する。</text>
+</g>
+<g data-tags="#統合 #対局管理 #実機停止操作" data-status="planned"><title>#統合 #対局管理 #実機停止操作</title>
+<rect x="494.6666666666667" y="342" width="450.6666666666667" height="72" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="506.6666666666667" y="361" font-size="13" font-weight="600">#統合 #実機停止操作</text>
+<text x="506.6666666666667" y="384" font-size="19" font-weight="600">実機停止操作</text>
+<text x="506.6666666666667" y="405" font-size="16" font-weight="400">画面から共有アームの停止を要求する。</text>
+</g>
+<g data-tags="#統合 #対局管理 #設定画面" data-status="planned"><title>#統合 #対局管理 #設定画面</title>
+<rect x="494.6666666666667" y="421" width="450.6666666666667" height="72" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="506.6666666666667" y="440" font-size="13" font-weight="600">#統合 #設定画面</text>
+<text x="506.6666666666667" y="463" font-size="19" font-weight="600">設定画面</text>
+<text x="506.6666666666667" y="484" font-size="16" font-weight="400">較正・教示・モーター・シミュレーションを設定する。</text>
+</g>
+<text x="959.3333333333334" y="175" font-size="17" font-weight="650">画面・実盤の対局進行</text>
+<g data-tags="#統合 #対局管理 #盤面認識認識モード" data-status="planned"><title>#統合 #対局管理 #盤面認識認識モード</title>
+<rect x="959.3333333333334" y="184" width="450.6666666666667" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="971.3333333333334" y="203" font-size="13" font-weight="600">#統合 #盤面認識認識モード</text>
+<text x="971.3333333333334" y="226" font-size="19" font-weight="600">盤面認識・認識モード</text>
+<text x="971.3333333333334" y="247" font-size="16" font-weight="400">カメラで将棋・囲碁・チェスを識別し、位置ごとに駒・</text>
+<text x="971.3333333333334" y="266" font-size="16" font-weight="400">石・空・不明を出力する。</text>
+</g>
+<g data-tags="#統合 #対局管理 #画面からの着手入力" data-status="planned"><title>#統合 #対局管理 #画面からの着手入力</title>
+<rect x="959.3333333333334" y="282" width="450.6666666666667" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="971.3333333333334" y="301" font-size="13" font-weight="600">#統合 #画面からの着手入力</text>
+<text x="971.3333333333334" y="324" font-size="19" font-weight="600">画面からの着手入力</text>
+<text x="971.3333333333334" y="345" font-size="16" font-weight="400">B・Cを起動せず、盤面または持ち駒をマウスで選び、人</text>
+<text x="971.3333333333334" y="364" font-size="16" font-weight="400">の着手を入力する。</text>
+</g>
+<g data-tags="#統合 #対局管理 #前回の観測から着手を推定" data-status="planned"><title>#統合 #対局管理 #前回の観測から着手を推定</title>
+<rect x="959.3333333333334" y="380" width="450.6666666666667" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="971.3333333333334" y="399" font-size="13" font-weight="600">#統合 #前回の観測から着手を推定</text>
+<text x="971.3333333333334" y="422" font-size="19" font-weight="600">前回の観測から着手を推定</text>
+<text x="971.3333333333334" y="443" font-size="16" font-weight="400">直前の確定局面に対応する画像と比較する。駒・石、座</text>
+<text x="971.3333333333334" y="462" font-size="16" font-weight="400">標、曖昧な候補をAへ送る。</text>
+</g>
+<g data-tags="#統合 #対局管理 #3競技の対局管理AIGUI" data-status="planned"><title>#統合 #対局管理 #3競技の対局管理AIGUI</title>
+<rect x="959.3333333333334" y="478" width="450.6666666666667" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="971.3333333333334" y="497" font-size="13" font-weight="600">#統合 #3競技の対局管理AIGUI</text>
+<text x="971.3333333333334" y="520" font-size="19" font-weight="600">3競技の対局管理・AI・GUI</text>
+<text x="971.3333333333334" y="541" font-size="16" font-weight="400">画面とBの着手を同じ入口で検証し、確定局面・手番・</text>
+<text x="971.3333333333334" y="560" font-size="16" font-weight="400">棋譜を管理する。</text>
+</g>
+<g data-tags="#統合 #対局管理 #画面上での応手確定" data-status="planned"><title>#統合 #対局管理 #画面上での応手確定</title>
+<rect x="959.3333333333334" y="576" width="450.6666666666667" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="971.3333333333334" y="595" font-size="13" font-weight="600">#統合 #画面上での応手確定</text>
+<text x="971.3333333333334" y="618" font-size="19" font-weight="600">画面上での応手確定</text>
+<text x="971.3333333333334" y="639" font-size="16" font-weight="400">画面モードではAIの応手を直ちに確定し、盤面を描き直</text>
+<text x="971.3333333333334" y="658" font-size="16" font-weight="400">して次の手番に進む。</text>
+</g>
+<g data-tags="#統合 #対局管理 #予定手の実行と結果の返送" data-status="planned"><title>#統合 #対局管理 #予定手の実行と結果の返送</title>
+<rect x="959.3333333333334" y="674" width="450.6666666666667" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="971.3333333333334" y="693" font-size="13" font-weight="600">#統合 #予定手の実行と結果の返送</text>
+<text x="971.3333333333334" y="716" font-size="19" font-weight="600">予定手の実行と結果の返送</text>
+<text x="971.3333333333334" y="737" font-size="16" font-weight="400">競技と予定手を物理操作に変換し、完了した操作・途中</text>
+<text x="971.3333333333334" y="756" font-size="16" font-weight="400">停止をAへ返す。</text>
+</g>
+<g data-tags="#統合 #対局管理 #物理操作後の観測報告" data-status="planned"><title>#統合 #対局管理 #物理操作後の観測報告</title>
+<rect x="959.3333333333334" y="772" width="450.6666666666667" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="971.3333333333334" y="791" font-size="13" font-weight="600">#統合 #物理操作後の観測報告</text>
+<text x="971.3333333333334" y="814" font-size="19" font-weight="600">物理操作後の観測報告</text>
+<text x="971.3333333333334" y="835" font-size="16" font-weight="400">Cの動作後、観測姿勢で盤と必要な駒台・回収先の状態</text>
+<text x="971.3333333333334" y="854" font-size="16" font-weight="400">を読み、Aへ返す。</text>
+</g>
+<g data-tags="#統合 #対局管理 #実盤との照合と着手確定" data-status="planned"><title>#統合 #対局管理 #実盤との照合と着手確定</title>
+<rect x="959.3333333333334" y="870" width="450.6666666666667" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="971.3333333333334" y="889" font-size="13" font-weight="600">#統合 #実盤との照合と着手確定</text>
+<text x="971.3333333333334" y="912" font-size="19" font-weight="600">実盤との照合と着手確定</text>
+<text x="971.3333333333334" y="933" font-size="16" font-weight="400">Cの実行結果とBの観測を予定と照合し、一致した手を一</text>
+<text x="971.3333333333334" y="952" font-size="16" font-weight="400">度だけ確定する。</text>
+</g>
+<text x="218.0" y="1013" font-size="19" font-weight="700">#チェス</text>
+<text x="624.0" y="1013" font-size="19" font-weight="700">#囲碁</text>
+<text x="1030.0" y="1013" font-size="19" font-weight="700">#将棋</text>
+<rect x="30" y="1026" width="1380" height="32" rx="6" fill="#e4eaf0" stroke="#e4eaf0" stroke-width="1"/>
+<text x="42" y="1049" font-size="20" font-weight="700">#盤面認識</text>
+<text x="42" y="1093" font-size="16" font-weight="600">#撮影</text>
+<g data-tags="#統合 #盤面認識 #撮影" data-status="implemented"><title>#統合 #盤面認識 #撮影</title>
+<rect x="206.0" y="1071" width="1204.0" height="72" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+<text x="218.0" y="1090" font-size="13" font-weight="600">#統合 #撮影</text>
+<text x="218.0" y="1113" font-size="19" font-weight="600">対象盤を撮影</text>
+<text x="218.0" y="1134" font-size="16" font-weight="400">盤を指定して画像を取得する。</text>
+</g>
+<text x="42" y="1188" font-size="16" font-weight="600">#画像確認</text>
+<g data-tags="#統合 #盤面認識 #画像確認" data-status="planned"><title>#統合 #盤面認識 #画像確認</title>
+<rect x="206.0" y="1166" width="1204.0" height="72" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="218.0" y="1185" font-size="13" font-weight="600">#統合 #画像確認</text>
+<text x="218.0" y="1208" font-size="19" font-weight="600">観測できる画像を選ぶ</text>
+<text x="218.0" y="1229" font-size="16" font-weight="400">手の映り込み、遮蔽、画像の鮮度を確認する。</text>
+</g>
+<text x="42" y="1283" font-size="16" font-weight="600">#盤較正</text>
+<g data-tags="#統合 #盤面認識 #四隅検出と正面化" data-status="implemented"><title>#統合 #盤面認識 #四隅検出と正面化</title>
+<rect x="206.0" y="1261" width="595.0" height="72" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+<text x="218.0" y="1280" font-size="13" font-weight="600">#統合 #四隅検出と正面化</text>
+<text x="218.0" y="1303" font-size="19" font-weight="600">四隅検出と正面化</text>
+<text x="218.0" y="1324" font-size="16" font-weight="400">カメラ画像から盤の四隅を検出し、画像を補正する。</text>
+</g>
+<g data-tags="#統合 #盤面認識 #実測較正と盤追従" data-status="prototype_unintegrated"><title>#統合 #盤面認識 #実測較正と盤追従</title>
+<rect x="815.0" y="1261" width="595.0" height="72" rx="6" fill="#fff3df" stroke="#d18a21" stroke-width="2"/>
+<text x="827.0" y="1280" font-size="13" font-weight="600">#統合 #実測較正と盤追従</text>
+<text x="827.0" y="1303" font-size="19" font-weight="600">実測較正と盤追従</text>
+<text x="827.0" y="1324" font-size="16" font-weight="400">レンズ・ロボット座標・観測姿勢の較正を対局に接続する。</text>
+</g>
+<g data-tags="#チェス #盤面認識 #盤較正" data-status="planned"><title>#チェス #盤面認識 #盤較正</title>
+<rect x="206.0" y="1356" width="392.0" height="72" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="218.0" y="1375" font-size="13" font-weight="600">#チェス #盤較正</text>
+<text x="218.0" y="1398" font-size="19" font-weight="600">チェス盤のマス座標</text>
+<text x="218.0" y="1419" font-size="16" font-weight="400">8×8のマス中心と駒寸法を扱う。</text>
+</g>
+<g data-tags="#囲碁 #盤面認識 #盤較正" data-status="planned"><title>#囲碁 #盤面認識 #盤較正</title>
+<rect x="612.0" y="1356" width="392.0" height="72" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="624.0" y="1375" font-size="13" font-weight="600">#囲碁 #盤較正</text>
+<text x="624.0" y="1398" font-size="19" font-weight="600">囲碁盤の交点座標</text>
+<text x="624.0" y="1419" font-size="16" font-weight="400">9路・13路・19路の交点位置を扱う。</text>
+</g>
+<g data-tags="#将棋 #盤面認識 #盤較正" data-status="review"><title>#将棋 #盤面認識 #盤較正</title>
+<rect x="1018.0" y="1356" width="392.0" height="72" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="1030.0" y="1375" font-size="13" font-weight="600">#将棋 #盤較正</text>
+<text x="1030.0" y="1398" font-size="19" font-weight="600">将棋盤のマス座標</text>
+<text x="1030.0" y="1419" font-size="16" font-weight="400">9×9のマス中心を扱う。</text>
+</g>
+<text x="42" y="1473" font-size="16" font-weight="600">#駒石認識</text>
+<g data-tags="#チェス #盤面認識 #駒石認識" data-status="planned"><title>#チェス #盤面認識 #駒石認識</title>
+<rect x="206.0" y="1451" width="392.0" height="72" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="218.0" y="1470" font-size="13" font-weight="600">#チェス #駒石認識</text>
+<text x="218.0" y="1493" font-size="19" font-weight="600">駒と空きマスの認識</text>
+<text x="218.0" y="1514" font-size="16" font-weight="400">駒種・白黒・空を判定する。</text>
+</g>
+<g data-tags="#囲碁 #盤面認識 #駒石認識" data-status="planned"><title>#囲碁 #盤面認識 #駒石認識</title>
+<rect x="612.0" y="1451" width="392.0" height="72" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="624.0" y="1470" font-size="13" font-weight="600">#囲碁 #駒石認識</text>
+<text x="624.0" y="1493" font-size="19" font-weight="600">交点認識</text>
+<text x="624.0" y="1514" font-size="16" font-weight="400">黒石・白石・空を判定する。</text>
+</g>
+<g data-tags="#将棋 #盤面認識 #駒石認識" data-status="planned"><title>#将棋 #盤面認識 #駒石認識</title>
+<rect x="1018.0" y="1451" width="392.0" height="72" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="1030.0" y="1470" font-size="13" font-weight="600">#将棋 #駒石認識</text>
+<text x="1030.0" y="1493" font-size="19" font-weight="600">駒の認識</text>
+<text x="1030.0" y="1514" font-size="16" font-weight="400">駒種・所有者の向き・成り・空を判定する。</text>
+</g>
+<rect x="30" y="1546" width="1380" height="32" rx="6" fill="#e4eaf0" stroke="#e4eaf0" stroke-width="1"/>
+<text x="42" y="1569" font-size="20" font-weight="700">#局面確定とAI入力</text>
+<text x="42" y="1613" font-size="16" font-weight="600">#人の着手推定</text>
+<g data-tags="#統合 #局面確定とAI入力 #人の着手推定" data-status="review"><title>#統合 #局面確定とAI入力 #人の着手推定</title>
+<rect x="206.0" y="1591" width="1204.0" height="72" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="218.0" y="1610" font-size="13" font-weight="600">#統合 #人の着手推定</text>
+<text x="218.0" y="1633" font-size="19" font-weight="600">認識結果と直前局面の照合</text>
+<text x="218.0" y="1654" font-size="16" font-weight="400">盤ごとの認識結果を着手候補の照合に渡す。</text>
+</g>
+<g data-tags="#チェス #局面確定とAI入力 #人の着手推定" data-status="review"><title>#チェス #局面確定とAI入力 #人の着手推定</title>
+<rect x="206.0" y="1686" width="392.0" height="91" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="218.0" y="1705" font-size="13" font-weight="600">#チェス #人の着手推定</text>
+<text x="218.0" y="1728" font-size="19" font-weight="600">チェスの着手推定</text>
+<text x="218.0" y="1749" font-size="16" font-weight="400">移動・取り・特殊手による盤の変化を照合する</text>
+<text x="218.0" y="1768" font-size="16" font-weight="400">。</text>
+</g>
+<g data-tags="#囲碁 #局面確定とAI入力 #人の着手推定" data-status="review"><title>#囲碁 #局面確定とAI入力 #人の着手推定</title>
+<rect x="612.0" y="1686" width="392.0" height="91" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="624.0" y="1705" font-size="13" font-weight="600">#囲碁 #人の着手推定</text>
+<text x="624.0" y="1728" font-size="19" font-weight="600">囲碁の着手推定</text>
+<text x="624.0" y="1749" font-size="16" font-weight="400">配置した石と捕獲された石を照合する。</text>
+</g>
+<g data-tags="#将棋 #局面確定とAI入力 #人の着手推定" data-status="implemented"><title>#将棋 #局面確定とAI入力 #人の着手推定</title>
+<rect x="1018.0" y="1686" width="392.0" height="91" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+<text x="1030.0" y="1705" font-size="13" font-weight="600">#将棋 #人の着手推定</text>
+<text x="1030.0" y="1728" font-size="19" font-weight="600">将棋の着手推定</text>
+<text x="1030.0" y="1749" font-size="16" font-weight="400">9×9の画像差分と合法手から、移動・取り・打</text>
+<text x="1030.0" y="1768" font-size="16" font-weight="400">ち・成りを絞る。</text>
+</g>
+<text x="42" y="1822" font-size="16" font-weight="600">#局面確定</text>
+<g data-tags="#統合 #局面確定とAI入力 #局面確定" data-status="review"><title>#統合 #局面確定とAI入力 #局面確定</title>
+<rect x="206.0" y="1800" width="1204.0" height="72" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="218.0" y="1819" font-size="13" font-weight="600">#統合 #局面確定</text>
+<text x="218.0" y="1842" font-size="19" font-weight="600">盤別の局面管理</text>
+<text x="218.0" y="1863" font-size="16" font-weight="400">盤ごとに局面・手番・履歴を保持する。</text>
+</g>
+<g data-tags="#チェス #局面確定とAI入力 #局面確定" data-status="planned"><title>#チェス #局面確定とAI入力 #局面確定</title>
+<rect x="206.0" y="1895" width="392.0" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="218.0" y="1914" font-size="13" font-weight="600">#チェス #局面確定</text>
+<text x="218.0" y="1937" font-size="19" font-weight="600">チェスのルール管理</text>
+<text x="218.0" y="1958" font-size="16" font-weight="400">chess.jsで合法手、キャスリング、アンパッサ</text>
+<text x="218.0" y="1977" font-size="16" font-weight="400">ン、昇格を扱う。</text>
+</g>
+<g data-tags="#囲碁 #局面確定とAI入力 #局面確定" data-status="planned"><title>#囲碁 #局面確定とAI入力 #局面確定</title>
+<rect x="612.0" y="1895" width="392.0" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="624.0" y="1914" font-size="13" font-weight="600">#囲碁 #局面確定</text>
+<text x="624.0" y="1937" font-size="19" font-weight="600">囲碁のルール管理</text>
+<text x="624.0" y="1958" font-size="16" font-weight="400">Sabakiの@sabaki/go-boardで盤面、捕獲、単純</text>
+<text x="624.0" y="1977" font-size="16" font-weight="400">コウを扱う。</text>
+</g>
+<g data-tags="#将棋 #局面確定とAI入力 #局面確定" data-status="implemented"><title>#将棋 #局面確定とAI入力 #局面確定</title>
+<rect x="1018.0" y="1895" width="392.0" height="91" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+<text x="1030.0" y="1914" font-size="13" font-weight="600">#将棋 #局面確定</text>
+<text x="1030.0" y="1937" font-size="19" font-weight="600">将棋のルール管理</text>
+<text x="1030.0" y="1958" font-size="16" font-weight="400">現行はpython-shogi。統合版はtsshogiで合法手</text>
+<text x="1030.0" y="1977" font-size="16" font-weight="400">、持ち駒、成りを扱う予定。</text>
+</g>
+<text x="42" y="2031" font-size="16" font-weight="600">#AI入力変換</text>
+<g data-tags="#チェス #局面確定とAI入力 #AI入力変換" data-status="review"><title>#チェス #局面確定とAI入力 #AI入力変換</title>
+<rect x="206.0" y="2009" width="392.0" height="91" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="218.0" y="2028" font-size="13" font-weight="600">#チェス #AI入力変換</text>
+<text x="218.0" y="2051" font-size="19" font-weight="600">UCI入力</text>
+<text x="218.0" y="2072" font-size="16" font-weight="400">FENや指し手履歴から探索対象の局面を渡す。</text>
+</g>
+<g data-tags="#囲碁 #局面確定とAI入力 #AI入力変換" data-status="review"><title>#囲碁 #局面確定とAI入力 #AI入力変換</title>
+<rect x="612.0" y="2009" width="392.0" height="91" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="624.0" y="2028" font-size="13" font-weight="600">#囲碁 #AI入力変換</text>
+<text x="624.0" y="2051" font-size="19" font-weight="600">KataGo用の入力</text>
+<text x="624.0" y="2072" font-size="16" font-weight="400">KataGoの接続方式と、局面・対局ルールを渡す</text>
+<text x="624.0" y="2091" font-size="16" font-weight="400">形式を決める。</text>
+</g>
+<g data-tags="#将棋 #局面確定とAI入力 #AI入力変換" data-status="review"><title>#将棋 #局面確定とAI入力 #AI入力変換</title>
+<rect x="1018.0" y="2009" width="392.0" height="91" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="1030.0" y="2028" font-size="13" font-weight="600">#将棋 #AI入力変換</text>
+<text x="1030.0" y="2051" font-size="19" font-weight="600">USI入力</text>
+<text x="1030.0" y="2072" font-size="16" font-weight="400">局面と指し手履歴をやねうら王へ渡す。</text>
+</g>
+<rect x="30" y="2123" width="1380" height="32" rx="6" fill="#e4eaf0" stroke="#e4eaf0" stroke-width="1"/>
+<text x="42" y="2146" font-size="20" font-weight="700">#AI着手決定</text>
+<text x="42" y="2190" font-size="16" font-weight="600">#探索要求</text>
+<g data-tags="#統合 #AI着手決定 #探索要求" data-status="review"><title>#統合 #AI着手決定 #探索要求</title>
+<rect x="206.0" y="2168" width="1204.0" height="72" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="218.0" y="2187" font-size="13" font-weight="600">#統合 #探索要求</text>
+<text x="218.0" y="2210" font-size="19" font-weight="600">盤ごとに探索を要求</text>
+<text x="218.0" y="2231" font-size="16" font-weight="400">対象の盤・局面と探索条件を指定する。3面の探索は並行して進める。</text>
+</g>
+<text x="42" y="2285" font-size="16" font-weight="600">#着手探索</text>
+<g data-tags="#チェス #AI着手決定 #着手探索" data-status="prototype_unintegrated"><title>#チェス #AI着手決定 #着手探索</title>
+<rect x="206.0" y="2263" width="392.0" height="91" rx="6" fill="#fff3df" stroke="#d18a21" stroke-width="2"/>
+<text x="218.0" y="2282" font-size="13" font-weight="600">#チェス #着手探索</text>
+<text x="218.0" y="2305" font-size="19" font-weight="600">Stockfish</text>
+<text x="218.0" y="2326" font-size="16" font-weight="400">UCIで局面を受け取り、次の一手を返す。</text>
+</g>
+<g data-tags="#囲碁 #AI着手決定 #着手探索" data-status="prototype_unintegrated"><title>#囲碁 #AI着手決定 #着手探索</title>
+<rect x="612.0" y="2263" width="392.0" height="91" rx="6" fill="#fff3df" stroke="#d18a21" stroke-width="2"/>
+<text x="624.0" y="2282" font-size="13" font-weight="600">#囲碁 #着手探索</text>
+<text x="624.0" y="2305" font-size="19" font-weight="600">KataGo</text>
+<text x="624.0" y="2326" font-size="16" font-weight="400">囲碁AIとして採用。局面から次の一手を取得す</text>
+<text x="624.0" y="2345" font-size="16" font-weight="400">る接続は未実装。</text>
+</g>
+<g data-tags="#将棋 #AI着手決定 #着手探索" data-status="implemented"><title>#将棋 #AI着手決定 #着手探索</title>
+<rect x="1018.0" y="2263" width="392.0" height="91" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+<text x="1030.0" y="2282" font-size="13" font-weight="600">#将棋 #着手探索</text>
+<text x="1030.0" y="2305" font-size="19" font-weight="600">やねうら王</text>
+<text x="1030.0" y="2326" font-size="16" font-weight="400">USIで次の一手を返す。実バイナリと評価関数の</text>
+<text x="1030.0" y="2345" font-size="16" font-weight="400">試験は未実施。</text>
+</g>
+<text x="42" y="2399" font-size="16" font-weight="600">#着手応答確認</text>
+<g data-tags="#統合 #AI着手決定 #着手応答確認" data-status="review"><title>#統合 #AI着手決定 #着手応答確認</title>
+<rect x="206.0" y="2377" width="1204.0" height="72" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="218.0" y="2396" font-size="13" font-weight="600">#統合 #着手応答確認</text>
+<text x="218.0" y="2419" font-size="19" font-weight="600">探索結果と対象局面の照合</text>
+<text x="218.0" y="2440" font-size="16" font-weight="400">盤IDと要求時の局面を照合してから応答を受理する。</text>
+</g>
+<g data-tags="#チェス #AI着手決定 #着手応答確認" data-status="review"><title>#チェス #AI着手決定 #着手応答確認</title>
+<rect x="206.0" y="2472" width="392.0" height="72" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="218.0" y="2491" font-size="13" font-weight="600">#チェス #着手応答確認</text>
+<text x="218.0" y="2514" font-size="19" font-weight="600">チェスの応答確認</text>
+<text x="218.0" y="2535" font-size="16" font-weight="400">指し手を合法手と照合する。</text>
+</g>
+<g data-tags="#囲碁 #AI着手決定 #着手応答確認" data-status="review"><title>#囲碁 #AI着手決定 #着手応答確認</title>
+<rect x="612.0" y="2472" width="392.0" height="72" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="624.0" y="2491" font-size="13" font-weight="600">#囲碁 #着手応答確認</text>
+<text x="624.0" y="2514" font-size="19" font-weight="600">囲碁の応答確認</text>
+<text x="624.0" y="2535" font-size="16" font-weight="400">着手とパスを識別する。</text>
+</g>
+<g data-tags="#将棋 #AI着手決定 #着手応答確認" data-status="review"><title>#将棋 #AI着手決定 #着手応答確認</title>
+<rect x="1018.0" y="2472" width="392.0" height="72" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="1030.0" y="2491" font-size="13" font-weight="600">#将棋 #着手応答確認</text>
+<text x="1030.0" y="2514" font-size="19" font-weight="600">将棋の応答確認</text>
+<text x="1030.0" y="2535" font-size="16" font-weight="400">指し手と投了を識別する。</text>
+</g>
+<text x="42" y="2562" font-size="13" font-weight="400">パス・投了・終局 → 対局管理</text>
+<rect x="30" y="2580" width="1380" height="32" rx="6" fill="#e4eaf0" stroke="#e4eaf0" stroke-width="1"/>
+<text x="42" y="2603" font-size="20" font-weight="700">#動作計画</text>
+<text x="42" y="2647" font-size="16" font-weight="600">#供給回収位置</text>
+<g data-tags="#チェス #動作計画 #供給回収位置" data-status="planned"><title>#チェス #動作計画 #供給回収位置</title>
+<rect x="206.0" y="2625" width="392.0" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="218.0" y="2644" font-size="13" font-weight="600">#チェス #供給回収位置</text>
+<text x="218.0" y="2667" font-size="19" font-weight="600">回収先と交換駒</text>
+<text x="218.0" y="2688" font-size="16" font-weight="400">捕獲駒・昇格用の交換駒・ポーンの置き場を扱</text>
+<text x="218.0" y="2707" font-size="16" font-weight="400">う。</text>
+</g>
+<g data-tags="#囲碁 #動作計画 #供給回収位置" data-status="planned"><title>#囲碁 #動作計画 #供給回収位置</title>
+<rect x="612.0" y="2625" width="392.0" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="624.0" y="2644" font-size="13" font-weight="600">#囲碁 #供給回収位置</text>
+<text x="624.0" y="2667" font-size="19" font-weight="600">碁笥とアゲハマ置き場</text>
+<text x="624.0" y="2688" font-size="16" font-weight="400">石の供給位置と捕獲石の回収先を扱う。</text>
+</g>
+<g data-tags="#将棋 #動作計画 #供給回収位置" data-status="prototype_unintegrated"><title>#将棋 #動作計画 #供給回収位置</title>
+<rect x="1018.0" y="2625" width="392.0" height="91" rx="6" fill="#fff3df" stroke="#d18a21" stroke-width="2"/>
+<text x="1030.0" y="2644" font-size="13" font-weight="600">#将棋 #供給回収位置</text>
+<text x="1030.0" y="2667" font-size="19" font-weight="600">持ち駒と駒台</text>
+<text x="1030.0" y="2688" font-size="16" font-weight="400">駒種・空きスロット・実測位置を扱う。</text>
+</g>
+<text x="42" y="2761" font-size="16" font-weight="600">#操作手順</text>
+<g data-tags="#チェス #動作計画 #操作手順" data-status="planned"><title>#チェス #動作計画 #操作手順</title>
+<rect x="206.0" y="2739" width="392.0" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="218.0" y="2758" font-size="13" font-weight="600">#チェス #操作手順</text>
+<text x="218.0" y="2781" font-size="19" font-weight="600">チェスの操作列</text>
+<text x="218.0" y="2802" font-size="16" font-weight="400">移動・取り・キャスリング・アンパッサン・昇</text>
+<text x="218.0" y="2821" font-size="16" font-weight="400">格を展開する。</text>
+</g>
+<g data-tags="#囲碁 #動作計画 #操作手順" data-status="planned"><title>#囲碁 #動作計画 #操作手順</title>
+<rect x="612.0" y="2739" width="392.0" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="624.0" y="2758" font-size="13" font-weight="600">#囲碁 #操作手順</text>
+<text x="624.0" y="2781" font-size="19" font-weight="600">囲碁の操作列</text>
+<text x="624.0" y="2802" font-size="16" font-weight="400">着手交点への配置と捕獲石の回収を展開する。</text>
+</g>
+<g data-tags="#将棋 #動作計画 #操作手順" data-status="prototype_unintegrated"><title>#将棋 #動作計画 #操作手順</title>
+<rect x="1018.0" y="2739" width="392.0" height="91" rx="6" fill="#fff3df" stroke="#d18a21" stroke-width="2"/>
+<text x="1030.0" y="2758" font-size="13" font-weight="600">#将棋 #操作手順</text>
+<text x="1030.0" y="2781" font-size="19" font-weight="600">将棋の操作列</text>
+<text x="1030.0" y="2802" font-size="16" font-weight="400">移動・取り・打ちと、裏返し台での成り・成駒</text>
+<text x="1030.0" y="2821" font-size="16" font-weight="400">戻しを展開する。</text>
+</g>
+<text x="42" y="2875" font-size="16" font-weight="600">#座標変換</text>
+<g data-tags="#統合 #動作計画 #座標変換" data-status="review"><title>#統合 #動作計画 #座標変換</title>
+<rect x="206.0" y="2853" width="1204.0" height="72" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="218.0" y="2872" font-size="13" font-weight="600">#統合 #座標変換</text>
+<text x="218.0" y="2895" font-size="19" font-weight="600">アーム座標への変換</text>
+<text x="218.0" y="2916" font-size="16" font-weight="400">対象盤と供給・回収先の較正値から、操作位置をアーム座標に変換する。</text>
+</g>
+<text x="42" y="2970" font-size="16" font-weight="600">#経路生成</text>
+<g data-tags="#統合 #動作計画 #経路生成" data-status="planned"><title>#統合 #動作計画 #経路生成</title>
+<rect x="206.0" y="2948" width="1204.0" height="72" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="218.0" y="2967" font-size="13" font-weight="600">#統合 #経路生成</text>
+<text x="218.0" y="2990" font-size="19" font-weight="600">共通搬送と運動学</text>
+<text x="218.0" y="3011" font-size="16" font-weight="400">接近・下降・把持・持上げ・配置を共通化し、FK・IKで姿勢と経路を計算する。</text>
+</g>
+<text x="42" y="3065" font-size="16" font-weight="600">#経路検証</text>
+<g data-tags="#統合 #動作計画 #経路検証" data-status="prototype_unintegrated"><title>#統合 #動作計画 #経路検証</title>
+<rect x="206.0" y="3043" width="1204.0" height="72" rx="6" fill="#fff3df" stroke="#d18a21" stroke-width="2"/>
+<text x="218.0" y="3062" font-size="13" font-weight="600">#統合 #経路検証</text>
+<text x="218.0" y="3085" font-size="19" font-weight="600">MuJoCoによる経路・接触の評価</text>
+<text x="218.0" y="3106" font-size="16" font-weight="400">実測モデルで到達可否と、周囲の駒・石を含む干渉を確認する。</text>
+</g>
+<rect x="30" y="3138" width="1380" height="32" rx="6" fill="#e4eaf0" stroke="#e4eaf0" stroke-width="1"/>
+<text x="42" y="3161" font-size="20" font-weight="700">#アーム制御</text>
+<text x="42" y="3205" font-size="16" font-weight="600">#操作順管理</text>
+<g data-tags="#統合 #アーム制御 #操作順管理" data-status="review"><title>#統合 #アーム制御 #操作順管理</title>
+<rect x="206.0" y="3183" width="1204.0" height="72" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="218.0" y="3202" font-size="13" font-weight="600">#統合 #操作順管理</text>
+<text x="218.0" y="3225" font-size="19" font-weight="600">共有アームの操作順</text>
+<text x="218.0" y="3246" font-size="16" font-weight="400">3面の物理操作を順番待ちに置き、盤IDと対象局面を各操作に引き継ぐ。</text>
+</g>
+<text x="42" y="3300" font-size="16" font-weight="600">#実機送信ゲート</text>
+<g data-tags="#統合 #アーム制御 #実機送信ゲート" data-status="implemented"><title>#統合 #アーム制御 #実機送信ゲート</title>
+<rect x="206.0" y="3278" width="1204.0" height="72" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+<text x="218.0" y="3297" font-size="13" font-weight="600">#統合 #実機送信ゲート</text>
+<text x="218.0" y="3320" font-size="19" font-weight="600">送信可否を判定</text>
+<text x="218.0" y="3341" font-size="16" font-weight="400">実機への指令送信を許可する条件を確認する。</text>
+</g>
+<text x="42" y="3395" font-size="16" font-weight="600">#関節制御</text>
+<g data-tags="#統合 #アーム制御 #関節制御" data-status="prototype_unintegrated"><title>#統合 #アーム制御 #関節制御</title>
+<rect x="206.0" y="3373" width="1204.0" height="72" rx="6" fill="#fff3df" stroke="#d18a21" stroke-width="2"/>
+<text x="218.0" y="3392" font-size="13" font-weight="600">#統合 #関節制御</text>
+<text x="218.0" y="3415" font-size="19" font-weight="600">LeRobot実機経路</text>
+<text x="218.0" y="3436" font-size="16" font-weight="400">関節較正と速度制約を適用し、経路・把持・解放を指令する。</text>
+</g>
+<text x="42" y="3490" font-size="16" font-weight="600">#動作監視</text>
+<g data-tags="#統合 #アーム制御 #関節と通信の監視" data-status="prototype_unintegrated"><title>#統合 #アーム制御 #関節と通信の監視</title>
+<rect x="206.0" y="3468" width="595.0" height="72" rx="6" fill="#fff3df" stroke="#d18a21" stroke-width="2"/>
+<text x="218.0" y="3487" font-size="13" font-weight="600">#統合 #関節と通信の監視</text>
+<text x="218.0" y="3510" font-size="19" font-weight="600">関節の追従と通信を監視</text>
+<text x="218.0" y="3531" font-size="16" font-weight="400">追従誤差と通信停止を監視する。</text>
+</g>
+<g data-tags="#統合 #アーム制御 #操作段階の確認" data-status="planned"><title>#統合 #アーム制御 #操作段階の確認</title>
+<rect x="815.0" y="3468" width="595.0" height="72" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="827.0" y="3487" font-size="13" font-weight="600">#統合 #操作段階の確認</text>
+<text x="827.0" y="3510" font-size="19" font-weight="600">操作の各段階を確認</text>
+<text x="827.0" y="3531" font-size="16" font-weight="400">近接補正・把持・解放を段階ごとに確認し、異常時に停止する。</text>
+</g>
+<rect x="30" y="3563" width="1380" height="32" rx="6" fill="#e4eaf0" stroke="#e4eaf0" stroke-width="1"/>
+<text x="42" y="3586" font-size="20" font-weight="700">#操作後確認と棋譜更新</text>
+<text x="42" y="3630" font-size="16" font-weight="600">#再撮影</text>
+<g data-tags="#統合 #操作後確認と棋譜更新 #再撮影" data-status="planned"><title>#統合 #操作後確認と棋譜更新 #再撮影</title>
+<rect x="206.0" y="3608" width="1204.0" height="72" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="218.0" y="3627" font-size="13" font-weight="600">#統合 #再撮影</text>
+<text x="218.0" y="3650" font-size="19" font-weight="600">対象盤の再観測</text>
+<text x="218.0" y="3671" font-size="16" font-weight="400">観測姿勢に戻って対象盤を再撮影する。</text>
+</g>
+<text x="42" y="3725" font-size="16" font-weight="600">#結果照合</text>
+<g data-tags="#統合 #操作後確認と棋譜更新 #結果照合" data-status="planned"><title>#統合 #操作後確認と棋譜更新 #結果照合</title>
+<rect x="206.0" y="3703" width="1204.0" height="72" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="218.0" y="3722" font-size="13" font-weight="600">#統合 #結果照合</text>
+<text x="218.0" y="3745" font-size="19" font-weight="600">予定状態との照合</text>
+<text x="218.0" y="3766" font-size="16" font-weight="400">操作した盤と周辺の在庫を、着手後の予定状態と比較する。</text>
+</g>
+<g data-tags="#チェス #操作後確認と棋譜更新 #結果照合" data-status="review"><title>#チェス #操作後確認と棋譜更新 #結果照合</title>
+<rect x="206.0" y="3798" width="392.0" height="72" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="218.0" y="3817" font-size="13" font-weight="600">#チェス #結果照合</text>
+<text x="218.0" y="3840" font-size="19" font-weight="600">チェスの確認対象</text>
+<text x="218.0" y="3861" font-size="16" font-weight="400">移動した駒、交換駒、回収先を照合する。</text>
+</g>
+<g data-tags="#囲碁 #操作後確認と棋譜更新 #結果照合" data-status="review"><title>#囲碁 #操作後確認と棋譜更新 #結果照合</title>
+<rect x="612.0" y="3798" width="392.0" height="72" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="624.0" y="3817" font-size="13" font-weight="600">#囲碁 #結果照合</text>
+<text x="624.0" y="3840" font-size="19" font-weight="600">囲碁の確認対象</text>
+<text x="624.0" y="3861" font-size="16" font-weight="400">配置した石と捕獲石を照合する。</text>
+</g>
+<g data-tags="#将棋 #操作後確認と棋譜更新 #結果照合" data-status="review"><title>#将棋 #操作後確認と棋譜更新 #結果照合</title>
+<rect x="1018.0" y="3798" width="392.0" height="72" rx="6" fill="#f3f5f7" stroke="#c2ccd6" stroke-width="1"/>
+<text x="1030.0" y="3817" font-size="13" font-weight="600">#将棋 #結果照合</text>
+<text x="1030.0" y="3840" font-size="19" font-weight="600">将棋の確認対象</text>
+<text x="1030.0" y="3861" font-size="16" font-weight="400">移動した駒、成り、駒台を照合する。</text>
+</g>
+<text x="42" y="3915" font-size="16" font-weight="600">#照合結果</text>
+<g data-tags="#統合 #操作後確認と棋譜更新 #着手確定" data-status="planned"><title>#統合 #操作後確認と棋譜更新 #着手確定</title>
+<rect x="206.0" y="3893" width="595.0" height="72" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="218.0" y="3912" font-size="13" font-weight="600">#統合 #着手確定</text>
+<text x="218.0" y="3935" font-size="19" font-weight="600">一致した場合</text>
+<text x="218.0" y="3956" font-size="16" font-weight="400">対象盤の着手を確定し、棋譜を保存して次の手番へ進む。</text>
+</g>
+<g data-tags="#統合 #操作後確認と棋譜更新 #復旧" data-status="planned"><title>#統合 #操作後確認と棋譜更新 #復旧</title>
+<rect x="815.0" y="3893" width="595.0" height="72" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="827.0" y="3912" font-size="13" font-weight="600">#統合 #復旧</text>
+<text x="827.0" y="3935" font-size="19" font-weight="600">不一致の場合</text>
+<text x="827.0" y="3956" font-size="16" font-weight="400">停止して途中状態を記録し、再観測して復旧に進む。</text>
+</g>
+<text x="30" y="4014" font-size="21" font-weight="700">#開発支援</text>
+<text x="30.0" y="4048" font-size="17" font-weight="650">機械・モデルの整備</text>
+<g data-tags="#統合 #開発支援 #上腕延長" data-status="prototype_unintegrated"><title>#統合 #開発支援 #上腕延長</title>
+<rect x="30.0" y="4057" width="334.5" height="72" rx="6" fill="#fff3df" stroke="#d18a21" stroke-width="2"/>
+<text x="42.0" y="4076" font-size="13" font-weight="600">#統合 #上腕延長</text>
+<text x="42.0" y="4099" font-size="19" font-weight="600">上腕延長</text>
+<text x="42.0" y="4120" font-size="16" font-weight="400">延長するリンクと寸法を選ぶ。</text>
+</g>
+<g data-tags="#統合 #開発支援 #爪と取付" data-status="prototype_unintegrated"><title>#統合 #開発支援 #爪と取付</title>
+<rect x="30.0" y="4136" width="334.5" height="91" rx="6" fill="#fff3df" stroke="#d18a21" stroke-width="2"/>
+<text x="42.0" y="4155" font-size="13" font-weight="600">#統合 #爪と取付</text>
+<text x="42.0" y="4178" font-size="19" font-weight="600">爪と取付</text>
+<text x="42.0" y="4199" font-size="16" font-weight="400">爪・カメラマウント・配線の配置を決め</text>
+<text x="42.0" y="4218" font-size="16" font-weight="400">る。</text>
+</g>
+<g data-tags="#統合 #開発支援 #寸法モデル" data-status="prototype_unintegrated"><title>#統合 #開発支援 #寸法モデル</title>
+<rect x="30.0" y="4234" width="334.5" height="91" rx="6" fill="#fff3df" stroke="#d18a21" stroke-width="2"/>
+<text x="42.0" y="4253" font-size="13" font-weight="600">#統合 #寸法モデル</text>
+<text x="42.0" y="4276" font-size="19" font-weight="600">寸法モデル</text>
+<text x="42.0" y="4297" font-size="16" font-weight="400">CAD・URDF・MuJoCoに同じ実測寸法を反</text>
+<text x="42.0" y="4316" font-size="16" font-weight="400">映する。</text>
+</g>
+<g data-tags="#統合 #開発支援 #機械検証" data-status="prototype_unintegrated"><title>#統合 #開発支援 #機械検証</title>
+<rect x="30.0" y="4332" width="334.5" height="91" rx="6" fill="#fff3df" stroke="#d18a21" stroke-width="2"/>
+<text x="42.0" y="4351" font-size="13" font-weight="600">#統合 #機械検証</text>
+<text x="42.0" y="4374" font-size="19" font-weight="600">機械検証</text>
+<text x="42.0" y="4395" font-size="16" font-weight="400">各盤への到達範囲、干渉、負荷を確認す</text>
+<text x="42.0" y="4414" font-size="16" font-weight="400">る。</text>
+</g>
+<text x="378.5" y="4048" font-size="17" font-weight="650">静止4姿勢の教示記録</text>
+<g data-tags="#統合 #開発支援 #静止姿勢記録" data-status="implemented"><title>#統合 #開発支援 #静止姿勢記録</title>
+<rect x="378.5" y="4057" width="334.5" height="91" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+<text x="390.5" y="4076" font-size="13" font-weight="600">#統合 #静止姿勢記録</text>
+<text x="390.5" y="4099" font-size="19" font-weight="600">静止姿勢記録</text>
+<text x="390.5" y="4120" font-size="16" font-weight="400">LeaderとFollowerの4段階の静止姿勢を</text>
+<text x="390.5" y="4139" font-size="16" font-weight="400">保存する。</text>
+</g>
+<g data-tags="#統合 #開発支援 #教示条件記録" data-status="implemented"><title>#統合 #開発支援 #教示条件記録</title>
+<rect x="378.5" y="4155" width="334.5" height="91" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+<text x="390.5" y="4174" font-size="13" font-weight="600">#統合 #教示条件記録</text>
+<text x="390.5" y="4197" font-size="19" font-weight="600">教示条件記録</text>
+<text x="390.5" y="4218" font-size="16" font-weight="400">較正と使用機器の識別情報を教示に紐づ</text>
+<text x="390.5" y="4237" font-size="16" font-weight="400">ける。</text>
+</g>
+<text x="727.0" y="4048" font-size="17" font-weight="650">Leader追従・連続教示</text>
+<g data-tags="#統合 #開発支援 #教示追従" data-status="planned"><title>#統合 #開発支援 #教示追従</title>
+<rect x="727.0" y="4057" width="334.5" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="739.0" y="4076" font-size="13" font-weight="600">#統合 #教示追従</text>
+<text x="739.0" y="4099" font-size="19" font-weight="600">教示追従</text>
+<text x="739.0" y="4120" font-size="16" font-weight="400">教示中のFollowerの追従と停止を確認す</text>
+<text x="739.0" y="4139" font-size="16" font-weight="400">る。</text>
+</g>
+<g data-tags="#統合 #開発支援 #教示同期記録" data-status="planned"><title>#統合 #開発支援 #教示同期記録</title>
+<rect x="727.0" y="4155" width="334.5" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="739.0" y="4174" font-size="13" font-weight="600">#統合 #教示同期記録</text>
+<text x="739.0" y="4197" font-size="19" font-weight="600">教示同期記録</text>
+<text x="739.0" y="4218" font-size="16" font-weight="400">画像・関節角・指令・開閉量・対象・成</text>
+<text x="739.0" y="4237" font-size="16" font-weight="400">否を同期して記録する。</text>
+</g>
+<g data-tags="#統合 #開発支援 #教示機体識別" data-status="planned"><title>#統合 #開発支援 #教示機体識別</title>
+<rect x="727.0" y="4253" width="334.5" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="739.0" y="4272" font-size="13" font-weight="600">#統合 #教示機体識別</text>
+<text x="739.0" y="4295" font-size="19" font-weight="600">教示機体識別</text>
+<text x="739.0" y="4316" font-size="16" font-weight="400">腕の長さ・較正・マウントを記録し、機</text>
+<text x="739.0" y="4335" font-size="16" font-weight="400">体ごとに教示を識別する。</text>
+</g>
+<text x="1075.5" y="4048" font-size="17" font-weight="650">教示経路の利用と学習</text>
+<g data-tags="#統合 #開発支援 #教示経路候補" data-status="planned"><title>#統合 #開発支援 #教示経路候補</title>
+<rect x="1075.5" y="4057" width="334.5" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="1087.5" y="4076" font-size="13" font-weight="600">#統合 #教示経路候補</text>
+<text x="1087.5" y="4099" font-size="19" font-weight="600">教示経路候補</text>
+<text x="1087.5" y="4120" font-size="16" font-weight="400">教示を逆運動学の初期姿勢や搬送経路の</text>
+<text x="1087.5" y="4139" font-size="16" font-weight="400">候補に使う。</text>
+</g>
+<g data-tags="#統合 #開発支援 #短動作学習" data-status="planned"><title>#統合 #開発支援 #短動作学習</title>
+<rect x="1075.5" y="4155" width="334.5" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="1087.5" y="4174" font-size="13" font-weight="600">#統合 #短動作学習</text>
+<text x="1087.5" y="4197" font-size="19" font-weight="600">短動作学習</text>
+<text x="1087.5" y="4218" font-size="16" font-weight="400">必要時に把持・解放などの短い動作をAC</text>
+<text x="1087.5" y="4237" font-size="16" font-weight="400">Tで学習する。</text>
+</g>
+<g data-tags="#統合 #開発支援 #学習動作検証" data-status="planned"><title>#統合 #開発支援 #学習動作検証</title>
+<rect x="1075.5" y="4253" width="334.5" height="91" rx="6" fill="#eaf5ff" stroke="#2684c7" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="1087.5" y="4272" font-size="13" font-weight="600">#統合 #学習動作検証</text>
+<text x="1087.5" y="4295" font-size="19" font-weight="600">学習動作検証</text>
+<text x="1087.5" y="4316" font-size="16" font-weight="400">学習した動作を関節範囲・速度・接触の</text>
+<text x="1087.5" y="4335" font-size="16" font-weight="400">制約で確認する。</text>
+</g>
+<text x="30" y="4469" font-size="14" font-weight="400">実線の矢印は対局の流れ、破線の矢印は機械モデル・教示の入力。灰色は独立した進捗記録のない細分案。</text></g>
+<g fill="none" stroke="#526578" stroke-width="1.7">
+<path d="M 480.6666666666667 168 H 492.6666666666667" marker-end="url(#arrow)"/>
+<path d="M 808.0 1143 V 1154.5 H 808.0 V 1164" marker-end="url(#arrow)"/>
+<path d="M 503.5 1249.5 H 1112.5"/>
+<path d="M 808.0 1238 V 1249.5"/>
+<path d="M 503.5 1249.5 V 1259" marker-end="url(#arrow)"/>
+<path d="M 1112.5 1249.5 V 1259" marker-end="url(#arrow)"/>
+<path d="M 402.0 1344.5 H 1214.0"/>
+<path d="M 503.5 1333 V 1344.5"/>
+<path d="M 1112.5 1333 V 1344.5"/>
+<path d="M 402.0 1344.5 V 1354" marker-end="url(#arrow)"/>
+<path d="M 808.0 1344.5 V 1354" marker-end="url(#arrow)"/>
+<path d="M 1214.0 1344.5 V 1354" marker-end="url(#arrow)"/>
+<path d="M 402.0 1428 V 1439.5 H 402.0 V 1449" marker-end="url(#arrow)"/>
+<path d="M 808.0 1428 V 1439.5 H 808.0 V 1449" marker-end="url(#arrow)"/>
+<path d="M 1214.0 1428 V 1439.5 H 1214.0 V 1449" marker-end="url(#arrow)"/>
+<path d="M 402.0 1557.0 H 1214.0"/>
+<path d="M 402.0 1523 V 1557.0"/>
+<path d="M 808.0 1523 V 1557.0"/>
+<path d="M 1214.0 1523 V 1557.0"/>
+<path d="M 808.0 1557.0 V 1589" marker-end="url(#arrow)"/>
+<path d="M 402.0 1674.5 H 1214.0"/>
+<path d="M 808.0 1663 V 1674.5"/>
+<path d="M 402.0 1674.5 V 1684" marker-end="url(#arrow)"/>
+<path d="M 808.0 1674.5 V 1684" marker-end="url(#arrow)"/>
+<path d="M 1214.0 1674.5 V 1684" marker-end="url(#arrow)"/>
+<path d="M 402.0 1788.5 H 1214.0"/>
+<path d="M 402.0 1777 V 1788.5"/>
+<path d="M 808.0 1777 V 1788.5"/>
+<path d="M 1214.0 1777 V 1788.5"/>
+<path d="M 808.0 1788.5 V 1798" marker-end="url(#arrow)"/>
+<path d="M 402.0 1883.5 H 1214.0"/>
+<path d="M 808.0 1872 V 1883.5"/>
+<path d="M 402.0 1883.5 V 1893" marker-end="url(#arrow)"/>
+<path d="M 808.0 1883.5 V 1893" marker-end="url(#arrow)"/>
+<path d="M 1214.0 1883.5 V 1893" marker-end="url(#arrow)"/>
+<path d="M 402.0 1986 V 1997.5 H 402.0 V 2007" marker-end="url(#arrow)"/>
+<path d="M 808.0 1986 V 1997.5 H 808.0 V 2007" marker-end="url(#arrow)"/>
+<path d="M 1214.0 1986 V 1997.5 H 1214.0 V 2007" marker-end="url(#arrow)"/>
+<path d="M 402.0 2134.0 H 1214.0"/>
+<path d="M 402.0 2100 V 2134.0"/>
+<path d="M 808.0 2100 V 2134.0"/>
+<path d="M 1214.0 2100 V 2134.0"/>
+<path d="M 808.0 2134.0 V 2166" marker-end="url(#arrow)"/>
+<path d="M 402.0 2251.5 H 1214.0"/>
+<path d="M 808.0 2240 V 2251.5"/>
+<path d="M 402.0 2251.5 V 2261" marker-end="url(#arrow)"/>
+<path d="M 808.0 2251.5 V 2261" marker-end="url(#arrow)"/>
+<path d="M 1214.0 2251.5 V 2261" marker-end="url(#arrow)"/>
+<path d="M 402.0 2365.5 H 1214.0"/>
+<path d="M 402.0 2354 V 2365.5"/>
+<path d="M 808.0 2354 V 2365.5"/>
+<path d="M 1214.0 2354 V 2365.5"/>
+<path d="M 808.0 2365.5 V 2375" marker-end="url(#arrow)"/>
+<path d="M 402.0 2460.5 H 1214.0"/>
+<path d="M 808.0 2449 V 2460.5"/>
+<path d="M 402.0 2460.5 V 2470" marker-end="url(#arrow)"/>
+<path d="M 808.0 2460.5 V 2470" marker-end="url(#arrow)"/>
+<path d="M 1214.0 2460.5 V 2470" marker-end="url(#arrow)"/>
+<path d="M 402.0 2544 V 2584.5 H 402.0 V 2623" marker-end="url(#arrow)"/>
+<path d="M 808.0 2544 V 2584.5 H 808.0 V 2623" marker-end="url(#arrow)"/>
+<path d="M 1214.0 2544 V 2584.5 H 1214.0 V 2623" marker-end="url(#arrow)"/>
+<path d="M 402.0 2716 V 2727.5 H 402.0 V 2737" marker-end="url(#arrow)"/>
+<path d="M 808.0 2716 V 2727.5 H 808.0 V 2737" marker-end="url(#arrow)"/>
+<path d="M 1214.0 2716 V 2727.5 H 1214.0 V 2737" marker-end="url(#arrow)"/>
+<path d="M 402.0 2841.5 H 1214.0"/>
+<path d="M 402.0 2830 V 2841.5"/>
+<path d="M 808.0 2830 V 2841.5"/>
+<path d="M 1214.0 2830 V 2841.5"/>
+<path d="M 808.0 2841.5 V 2851" marker-end="url(#arrow)"/>
+<path d="M 808.0 2925 V 2936.5 H 808.0 V 2946" marker-end="url(#arrow)"/>
+<path d="M 808.0 3020 V 3031.5 H 808.0 V 3041" marker-end="url(#arrow)"/>
+<path d="M 808.0 3115 V 3149.0 H 808.0 V 3181" marker-end="url(#arrow)"/>
+<path d="M 808.0 3255 V 3266.5 H 808.0 V 3276" marker-end="url(#arrow)"/>
+<path d="M 808.0 3350 V 3361.5 H 808.0 V 3371" marker-end="url(#arrow)"/>
+<path d="M 503.5 3456.5 H 1112.5"/>
+<path d="M 808.0 3445 V 3456.5"/>
+<path d="M 503.5 3456.5 V 3466" marker-end="url(#arrow)"/>
+<path d="M 1112.5 3456.5 V 3466" marker-end="url(#arrow)"/>
+<path d="M 503.5 3574.0 H 1112.5"/>
+<path d="M 503.5 3540 V 3574.0"/>
+<path d="M 1112.5 3540 V 3574.0"/>
+<path d="M 808.0 3574.0 V 3606" marker-end="url(#arrow)"/>
+<path d="M 808.0 3680 V 3691.5 H 808.0 V 3701" marker-end="url(#arrow)"/>
+<path d="M 402.0 3786.5 H 1214.0"/>
+<path d="M 808.0 3775 V 3786.5"/>
+<path d="M 402.0 3786.5 V 3796" marker-end="url(#arrow)"/>
+<path d="M 808.0 3786.5 V 3796" marker-end="url(#arrow)"/>
+<path d="M 1214.0 3786.5 V 3796" marker-end="url(#arrow)"/>
+<path d="M 402.0 3881.5 H 1214.0"/>
+<path d="M 402.0 3870 V 3881.5"/>
+<path d="M 808.0 3870 V 3881.5"/>
+<path d="M 1214.0 3870 V 3881.5"/>
+<path d="M 503.5 3881.5 V 3891" marker-end="url(#arrow)"/>
+<path d="M 1112.5 3881.5 V 3891" marker-end="url(#arrow)"/>
+<path d="M 713.0 4041 H 725.0" marker-end="url(#arrow)" stroke-dasharray="6 5"/>
+<path d="M 1061.5 4041 H 1073.5" marker-end="url(#arrow)" stroke-dasharray="6 5"/>
+<path d="M 720.0 493 V 503 H 1425 V 1107.0 H 1412.0" marker-end="url(#arrow)"/>
+<path d="M 197.25 4423 V 4440 H 14 V 3079.0 H 204.0" marker-end="url(#arrow)" stroke-dasharray="6 5"/>
+<path d="M 1242.75 4344 V 4440 H 1425 V 2984.0 H 1412.0" marker-end="url(#arrow)" stroke-dasharray="6 5"/></g></svg>

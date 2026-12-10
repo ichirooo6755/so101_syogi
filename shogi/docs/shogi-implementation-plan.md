@@ -1,6 +1,51 @@
-**SO-101 と人が実物の将棋で対局するための設計・実装計画**
+# A・B・C の対局システム設計と実装計画
 
-策定日：2026-11-06。これは今後の設計判断と検証順序をまとめた計画であり、実機対局の完成報告ではない。現行コード、作業中の延長試算、公開リポジトリのソースと公式資料を確認した。
+<a id="abc-plan"></a>
+
+## 将棋・囲碁・チェスに共通する構成
+
+A はそれだけで、人が画面の盤を操作して AI と一局対戦できる対局アプリとする。実盤を使うときは B を人の着手の入力元にし、A の AI が選んだ応手を C に渡す。B は単独でも、カメラの前にある盤の種類と駒・石の配置を調べられる。
+
+| ソフトウェア | 管理するもの | 他のソフトウェアとの受け渡し |
+| --- | --- | --- |
+| **A　対局アプリ** | GUI、盤面描画、競技別ルール・AI、確定局面、手番、棋譜、実盤で実行待ちの予定手 | マウスまたは B の候補を同じ着手処理に渡す。A が合法性を最終判定し、確定した局面を AI の入力形式に変換する。 |
+| **B　盤面認識** | カメラ、競技と盤の識別、各位置の駒・石・空、前回の確定局面に対応する観測 | 競技、手番側の駒・石、変化した座標、移動元・移動先や成りなどの候補を A に渡す。候補を絞るときは A の合法手を参照できる。 |
+| **C　アーム制御** | 盤・駒台等の物理座標、把持・配置・回収の操作列、アームの実行状態 | A から予定手、対象の駒・石、必要な取り・打ち・裏返し・回収を受ける。どこまで完了したか、停止時は何が残ったかを A に返す。 |
+
+### 3競技の盤面表示と外部依存
+
+将棋は現行の盤面描画と着手入力を使う。囲碁では交点と石の表示に Shudan（MIT）、チェスではマスと駒の表示に chessboard2（ISC）を候補とする。盤面部品は操作端末のブラウザーで入力を受け取り、選ばれた交点や移動元・移動先を A に渡す。A が合法性を判定し、確定した局面を盤面部品に返す。[Shudan](https://github.com/SabakiHQ/Shudan)・[chessboard2](https://github.com/oakmac/chessboard2)
+
+採用時は、盤面部品と AI モデルを外部依存として扱い、公式配布元の URL、固定バージョンまたはコミット、ライセンスを GitHub のリポジトリに記録する。盤面部品は操作端末に配信し、モデルの重みは推論環境で指定版を取得する。画面モードの受入試験では、ロボット実機が未接続でも、操作端末から着手し、AI の応手を含む確定局面を表示できることを確認する。
+
+### モードと一手の進み方
+
+- **画面モード（A 単独）**　競技を選び、マウスで自分の着手を入力する。A が合法手を確定して AI に局面を渡し、合法な応手を盤面と棋譜に反映する。終局までカメラ、アーム、B・C の起動や接続を必要としない。
+- **認識モード（B 単独）**　カメラ画像から将棋・囲碁・チェスのどの盤かを識別し、各マス・交点の内容を座標付きで出力する。見えない位置は「不明」とする。対局やアームを起動せず、盤面の読み取り結果を確認できる。
+- **アーム対局モード（A＋B＋C）**　B が直前と現在の安定した観測を比較し、人の着手候補を A に送る。A は画面モードと同じ手順で合法性を調べ、曖昧なら候補の選択か再撮影を求める。A は AI の応手を予定手として C に渡す。C が実行結果を返し、B が盤と必要な駒台・回収先を再観測する。A が予定と一致することを確認して応手を一度だけ確定し、B の比較元を更新する。不一致・途中停止では棋譜を進めず、完了した操作から復旧する。
+
+### 実装順と受入条件
+
+| 順序 | 作業 | 次へ進める条件 |
+| --- | --- | --- |
+| 1　A の画面モード | 既存の将棋の盤面描画・直接着手 API・AI 接続を使い、駒の選択、移動先、持ち駒の打ち、成りをマウスで入力できるようにする。AI の手を画面で確定する処理を動作計画から分ける。囲碁・チェスも同じ入口から各競技のルールと AI を呼ぶ。 | B・C が未起動の環境で各競技を開始し、終局まで指せる。違法手で盤面が変わらず、手番と棋譜が一致する。囲碁のパスなど、盤上に変化のない操作も入力できる。 |
+| 2　B の認識モード | 3競技の盤を識別し、前回の観測を保存する。将棋は駒種・向き・成り、囲碁は路数と石の色、チェスは駒種と色を読む。 | 正解を記録した画像で盤種・全位置を照合できる。遮蔽・低信頼の位置を区別でき、観測だけで A の局面が変わらない。 |
+| 3　B → A の着手入力 | 同じ局面に対するマウス入力と画像差分からの候補を共通の着手処理で試す。例として囲碁の「黒、15の十」では着手点と取り上げた石の座標を区別する。パスや投了は A の画面からも受け付ける。 | 将棋の取り・打ち・成り、囲碁の捕獲、チェスのキャスリング等で、入力元を替えても確定局面・手番・棋譜が一致する。曖昧な観測を自動確定しない。 |
+| 4　A → C と実盤照合 | A の予定手から C の操作列を作り、模擬実行で完了・失敗・途中停止を A に返す。実機は各競技の把持・経路・較正を確認した範囲から接続する。 | C が完了したときも B の再観測を待つ。一致時だけ次の手番に進み、不一致や通信再試行では同じ駒や石を二度動かさない。 |
+
+### 将棋の画面対局の進捗
+
+2026-12-07 時点で、将棋の画面対局は合法な移動先の表示までを [PR #7](https://github.com/ichirooo6755/so101_syogi/pull/7)、通常手の確定と AI 応手の記録までを [PR #8](https://github.com/ichirooo6755/so101_syogi/pull/8) で実装した。独立レビューでは試験用 AI で `7g7f` → `3c3d` の棋譜と先手番への復帰を確認した。続いて `codex/shogi-screen-promotion` で盤上の任意成り・不成（`8h2b+` / `8h2b`）および先後の強制成り（`1b1a+` / `1h1i+`）の入力・確定を実装し、試験用 AI（`engine_move` スタブ）による HTTP 試験と Node UI 試験で確認した。実エンジン（Fairy-Stockfish）での一往復は Windows 検証環境（`make`・C++ コンパイラ・WSL・ビルド済み `stockfish` 不在）のため未検証で、持ち駒の打ちと終局までの通し対局は後続の作業とする。
+
+### main の実装を引き継ぐ箇所
+
+将棋では `shogi/app/server.py` が局面・AI・観測・動作計画をまとめて呼んでいる。A は `index.html` と局面・合法手・AI の処理、B は `vision_turn.py` などの画像差分とマーカー補正、C は `move_plan.py`、`motion.py`、`robot_arm.py` の計画と実機接続を引き継ぐ。現行 GUI の開始操作は実盤観測を起動する。B の全駒認識、A 単独の画面対局、C の実機対局はこれから実装・検証する。
+
+将棋 AI はやねうら王を USI で呼び出す。3競技の[ルールライブラリ](../../rules/README.md)と[エンジン導入手順](../../README.md#対局エンジンのセットアップ)を参照。画面対局の持ち駒打ちは試験用 AI で確認済み。
+
+## 将棋のアーム対局を実現するための機械・認識・制御計画
+
+以下は2026-11-06策定の実盤向け詳細計画。B の観測と C の機械・制御について、将棋盤での条件を定める。
 
 採用する構成は **公式 LeRobot の関節制御＋既存チェスロボットの駒搬送＋将棋エンジン＋手首カメラによる確認**。アームはリンクを原則 1 本だけ延長する。機械的に届く配置を決め、実測で制御を合わせた後、必要な把持動作に学習を加える。
 
@@ -162,7 +207,7 @@ Leader は標準長のままでも関節角の教示に使えるが、延長 Fol
 
 推論・対局・実機制御は Mac に置く。Korakuen は IP・GPU・VRAM・利用可能な環境が判明した後、同じ小規模学習の時間を測って採用する。CUDA が使えるなら学習候補になるが、Windows というだけで速いとは決めない。遠隔マシンをモーターの時間制約がある制御ループに入れない。
 
-**実施順序と合格条件**
+**将棋の実機検証の順序と合格条件**
 
 以下の数値は今回提案する開発上の目標で、達成済みの性能ではない。実寸の爪と駒の余裕から、必要ならさらに厳しくする。
 
@@ -183,18 +228,15 @@ Leader は標準長のままでも関節角の教示に使えるが、延長 Fol
 
 **GUI と作業の残し方**
 
-対局画面の通常操作は「先手／後手」「対局開始」「一時停止／再開」と、常に見える「停止」。状態は「あなたの番」「手が離れるのを待っています」「考え中」「ロボットが指しています」「確認が必要」で伝える。異常時だけ「盤を確認」「再撮影」など、その場で必要な操作を出す。教示・較正・モーター・シミュレーションは設定画面にまとめる。
+A のアーム対局画面では「先手／後手」「対局開始」「一時停止／再開」と「停止」を扱う。「あなたの番」「手が離れるのを待っています」「考え中」「ロボットが指しています」「確認が必要」で状態を伝える。画面モードでは盤上の入力と手番を表示する。B の再撮影、C の較正・教示・モーター操作は該当するモードから開く。
 
 GitHub には段階ごとに小さな変更を反映し、README に「実装済み」「ソフトウェアで検証」「実機で検証」「未確認」を分けて書く。各試験にはコード・モデル・較正の識別子、寸法、局面、画像、実測角、成功条件、失敗理由を残す。鍵・Wi-Fi 情報・個人の接続情報は含めず、重い映像・学習データ・重みは必要なものを選んで別管理する。
 
-最初の着手単位は **「公式 API で 1 関節を確実に動かし、実測できる」** と **「1 本だけ延長した候補が全操作域を満たすか判定できる」** の 2 つ。その基準を通した腕に、チェス由来の搬送と将棋の対局処理を接続する。
+C の実機作業は、公式 API で1関節を動かして実測する試験と、上腕リンク1本の延長候補が全操作域を満たすかを調べる試験から始める。A の画面モードと B の画像による開発は実機の準備と並行できる。
 
-**将棋・囲碁の共通構成計画（2026-11-11 追記）**
+## A・B・C の全体構成と実盤機能の進捗
 
-将棋の現行バックエンド、囲碁の追加構成、未実装・未統合の予定機能を
-[構成・実装計画JSON](../../構成図/構成図.json) にまとめた。
-JSONには構成要素、実装状態、接続関係、依存環境、図、実施順序を収録する。
-既存の実施順序と合格条件を維持し、ここに示す構成案を接続先の整理に使う。
+図は3競技に共通する A・B・C の目標と、将棋・囲碁の実盤機能の内訳を示す。各要素の状態、接続関係、依存環境、実施順序は[構成・実装計画JSON](../../構成図/構成図.json)で管理する。
 
 | 表示 | 状態 |
 | --- | --- |
@@ -207,52 +249,76 @@ JSONには構成要素、実装状態、接続関係、依存環境、図、実�
 | 赤 | 課題で停止。理由と再開条件は確認根拠を参照 |
 
 現在の実機送信ゲートは停止したまま。図の接続は完成を目指す構成であり、
-全経路が稼働していることを示さない。囲碁のAI・ルールは未選定で、囲碁は全て未実装。
+A の画面モードと3競技の統合は計画段階である。
 駒台・盤追従・LeRobot制御は試作と対局統合を区別する。
 Leaderの静止4姿勢の記録と、今後の追従・連続記録・学習も区別する。
 
 <!-- generated:architecture-diagram:start -->
 ```mermaid
 flowchart TB
-    ui_backend["ブラウザ画面・Python API<br/>対局操作・状態表示・JSON保存"]
-    ui_extension["画面の拡張<br/>ゲーム選択・実機停止・較正設定"]
-    camera["撮影・四隅検出・画像補正<br/>XIAO USB / Wi-Fi / Mac"]
-    image_guard["手・遮蔽・画像鮮度の確認<br/>MediaPipe等は採用候補"]
-    board_tracking["実測較正・盤追従の統合<br/>レンズ・ロボット座標・観測姿勢"]
-    motion_integration["共通搬送・運動学の統合<br/>ChessMotion由来の搬送段階<br/>公式FK・IKとの接続"]
-    simulation["MuJoCoで経路・接触を評価<br/>延長腕・実測寸法・周囲の駒や石へ対応"]
-    lerobot_control["公式LeRobot実機経路の統合<br/>関節較正・速度・追従誤差・通信停止監視"]
-    live_gate["実機送信ゲート<br/>現在は送信停止"]
-    execution_monitor["検証後の実機操作<br/>近接補正・把持・解放を段階ごとに確認"]
-    post_action_verify["観測姿勢へ戻り再撮影<br/>盤・駒台・石を予定状態と照合"]
-    commit_record["一致：着手確定・棋譜保存<br/>次の手番へ"]
-    recovery["不一致：停止・再撮影<br/>途中状態を記録して復旧"]
-    hardware_models["機械・モデルの整備<br/>上腕延長の選定・爪・カメラ取付<br/>CAD・URDF・MuJoCoの寸法統一"]
-    teaching_snapshots["静止4姿勢の教示記録"]
-    continuous_teaching["Leader追従・連続教示<br/>画像・関節角・指令を同期記録"]
-    skill_learning["教示を経路候補へ利用<br/>必要時だけ短い動作をACTで学習"]
+    ui_backend["A　ブラウザ画面・Python API<br/>対局操作・状態表示・JSON保存"]
+    ui_extension["A　画面の拡張<br/>ゲーム選択・実機停止・較正設定"]
+    camera["B　撮影・四隅検出・画像補正<br/>XIAO USB / Wi-Fi / Mac"]
+    image_guard["B　手・遮蔽・画像鮮度の確認<br/>MediaPipe等は採用候補"]
+    board_tracking["B　実測較正・盤追従の統合<br/>レンズ・ロボット座標・観測姿勢"]
+    motion_integration["C　共通搬送・運動学の統合<br/>ChessMotion由来の搬送段階<br/>公式FK・IKとの接続"]
+    simulation["C　MuJoCoで経路・接触を評価<br/>延長腕・実測寸法・周囲の駒や石へ対応"]
+    lerobot_control["C　公式LeRobot実機経路の統合<br/>関節較正・速度・追従誤差・通信停止監視"]
+    live_gate["C　実機送信ゲート<br/>現在は送信停止"]
+    execution_monitor["C　検証後の実機操作<br/>近接補正・把持・解放を段階ごとに確認"]
+    post_action_verify["B　観測姿勢へ戻り再撮影<br/>盤・駒台・石を予定状態と照合"]
+    commit_record["A　一致：着手確定・棋譜保存<br/>次の手番へ"]
+    recovery["A　不一致：停止・再撮影<br/>途中状態を記録して復旧"]
+    hardware_models["C　機械・モデルの整備<br/>上腕延長の選定・爪・カメラ取付<br/>CAD・URDF・MuJoCoの寸法統一"]
+    teaching_snapshots["C　静止4姿勢の教示記録"]
+    continuous_teaching["C　Leader追従・連続教示<br/>画像・関節角・指令を同期記録"]
+    skill_learning["C　教示を経路候補へ利用<br/>必要時だけ短い動作をACTで学習"]
+    subgraph three_game_modes["将棋・囲碁・チェスの共通構成（開発目標）"]
+        direction TB
+        board_recognition["B　認識モード<br/>盤種と全マス・交点の駒や石を識別<br/>単独でも配置を出力"]
+        screen_input["A　画面モード<br/>盤上でマウスによる着手"]
+        physical_input["B　アーム対局モード<br/>前回の観測と比較し着手候補を A へ"]
+        game_application["A　対局アプリ<br/>共通の着手受付・ルール判定・局面管理<br/>競技別 AI の応手を取得"]
+        screen_reply["A　画面モード<br/>AI の合法な応手を画面・棋譜に反映"]
+        arm_reply["C　アーム制御<br/>A の予定手を実行し、結果を A へ"]
+        physical_observation["B　盤・駒台等を再観測<br/>観測結果を A へ"]
+        physical_commit["A　アーム対局モード<br/>予定と一致すれば棋譜を更新<br/>不一致・途中停止なら保留"]
+    end
     subgraph shogi["将棋"]
         direction TB
-        shogi_vision["着手推定<br/>9×9マスの画像差分"]
-        shogi_classifier["駒種・所有者方向・成りの認識<br/>実画像でResNet-18を微調整"]
-        shogi_rules["局面・合法手管理<br/>python-shogi"]
+        shogi_vision["B　着手推定<br/>9×9マスの画像差分"]
+        shogi_classifier["B　駒種・所有者方向・成りの認識<br/>実画像でResNet-18を微調整"]
+        shogi_rules["A　局面・合法手管理<br/>python-shogi"]
         shogi_ai["将棋AI<br/>やねうら王 / USI"]
-        shogi_stand["駒台管理の統合<br/>駒種・空きスロット・実測位置"]
-        shogi_plan["将棋操作計画の拡張<br/>移動・取り・打ち<br/>裏返し台での成り・成駒戻し"]
+        shogi_stand["C　駒台管理の統合<br/>駒種・空きスロット・実測位置"]
+        shogi_plan["C　将棋操作計画の拡張<br/>移動・取り・打ち<br/>裏返し台での成り・成駒戻し"]
     end
     subgraph go["囲碁"]
         direction TB
-        go_vision["交点認識<br/>黒石・白石・空"]
-        go_geometry["盤の設定<br/>9路・13路・19路の交点座標"]
-        go_rules["局面・ルール管理<br/>捕獲・コウ・パス・終局"]
+        go_vision["B　交点認識<br/>黒石・白石・空"]
+        go_geometry["B　盤の設定<br/>9路・13路・19路の交点座標"]
+        go_rules["A　局面・ルール管理<br/>捕獲・コウ・パス・終局"]
         go_ai["囲碁AI<br/>KataGo / GTP"]
-        go_inventory["碁笥・回収先の管理<br/>石の供給位置・アゲハマ置き場"]
-        go_plan["囲碁操作計画<br/>着手交点へ配置<br/>捕獲した複数の石を回収"]
+        go_inventory["C　碁笥・回収先の管理<br/>石の供給位置・アゲハマ置き場"]
+        go_plan["C　囲碁操作計画<br/>着手交点へ配置<br/>捕獲した複数の石を回収"]
     end
     subgraph chess["チェス"]
         direction TB
+        chess_vision["盤・駒の認識<br/>8×8・白黒6種＋空"]
+        chess_geometry["盤の設定<br/>8×8のマス座標・駒寸法"]
+        chess_rules["局面・合法手管理<br/>chess.js"]
         chess_ai["チェスAI<br/>Stockfish / UCI<br/>単体起動"]
+        chess_inventory["回収先・交換駒管理<br/>捕獲駒・昇格用の駒・ポーン"]
+        chess_plan["チェス操作計画<br/>移動・取り・キャスリング<br/>アンパッサン・昇格"]
     end
+    board_recognition --> physical_input
+    screen_input --> game_application
+    physical_input --> game_application
+    game_application --> screen_reply
+    game_application --> arm_reply
+    arm_reply --> physical_observation
+    arm_reply --> physical_commit
+    physical_observation --> physical_commit
     ui_backend --> ui_extension
     ui_extension --> camera
     camera --> image_guard
@@ -282,12 +348,19 @@ flowchart TB
     teaching_snapshots --> continuous_teaching
     continuous_teaching --> skill_learning
     skill_learning --> motion_integration
+    board_tracking --> chess_vision
+    chess_vision --> chess_geometry
+    chess_geometry --> chess_rules
+    chess_rules --> chess_ai
+    chess_ai --> chess_inventory
+    chess_inventory --> chess_plan
+    chess_plan --> motion_integration
     classDef implemented fill:#ffffff,stroke:#64748b,stroke-width:1.5px;
     class ui_backend,camera,shogi_vision,shogi_rules,shogi_ai,live_gate,teaching_snapshots implemented;
     classDef prototype_unintegrated fill:#fff3df,stroke:#d18a21,stroke-width:2px;
     class board_tracking,shogi_stand,shogi_plan,go_ai,chess_ai,simulation,lerobot_control,hardware_models prototype_unintegrated;
     classDef planned fill:#eaf5ff,stroke:#2684c7,stroke-width:2px,stroke-dasharray:5 5;
-    class ui_extension,image_guard,shogi_classifier,go_vision,go_geometry,go_rules,go_inventory,go_plan,motion_integration,execution_monitor,post_action_verify,commit_record,recovery,continuous_teaching,skill_learning planned;
+    class board_recognition,screen_input,physical_input,game_application,screen_reply,arm_reply,physical_observation,physical_commit,ui_extension,image_guard,shogi_classifier,go_vision,go_geometry,go_rules,go_inventory,go_plan,motion_integration,execution_monitor,post_action_verify,commit_record,recovery,continuous_teaching,skill_learning,chess_vision,chess_geometry,chess_rules,chess_inventory,chess_plan planned;
     classDef in_progress fill:#fff8cc,stroke:#b89b18,stroke-width:2px;
     classDef software_verified fill:#e3f6e8,stroke:#33844a,stroke-width:2px;
     classDef hardware_verified fill:#bce8c9,stroke:#146b36,stroke-width:2.5px;
@@ -296,9 +369,10 @@ flowchart TB
 <!-- generated:architecture-diagram:end -->
 
 将棋では画像差分に駒種・方向・成りの認識を加え、実測駒台と裏返し台を操作列へ統合する。
-囲碁では交点認識、局面・ルール・AI、碁笥と回収先、複数石の捕獲回収を追加する。
+囲碁では交点認識、局面・ルール管理、KataGo接続、碁笥と回収先、複数石の捕獲回収を追加する。
+チェスでは8×8の駒認識、局面・合法手、Stockfish/UCI、回収先・交換駒、移動・取り・キャスリング・アンパッサン・昇格を追加する。詳細は [チェス計画](../../chess/README.md)。
 共通側は撮影・座標較正・搬送・経路評価・実機制御・再観測を接続する。
-実物の予定状態との一致を確認してから着手と棋譜を確定し、不一致は停止・再撮影・復旧へ進める。
+アーム対局では A が実物と予定状態の一致を確認してから着手と棋譜を確定し、不一致は停止・再撮影・復旧へ進める。
 
 この追記はコード・設定・計画の静的確認による整理であり、起動・テスト・実機試験の完了報告ではない。
 

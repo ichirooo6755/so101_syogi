@@ -12,6 +12,7 @@ import time
 import urllib.parse
 import urllib.request
 import webbrowser
+from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -37,7 +38,10 @@ from shogi_engine import bestmove as shogi_bestmove
 ROOT = Path(__file__).resolve().parent
 TOKEN = secrets.token_urlsafe(32)
 LOCK = threading.RLock()
+# Reset and automatic capture acquire this before LOCK. Camera I/O leaves LOCK free.
+AUTO_CAPTURE_LOCK = threading.Lock()
 board = shogi.Board()
+game_mode = 'physical'
 frame = None
 frame_id = None
 baseline = None
@@ -49,6 +53,8 @@ engine_error = None
 sim_job = {"status":"idle"}
 robot_job = {"status":"idle"}
 game_revision = 0
+reset_id = None
+screen_retry_ids = set()
 reference_corners = None
 robot_live = False
 auto = {'status':'idle'}
@@ -185,6 +191,55 @@ def stage_ai():
     except Exception as exc:
         pending=None
         engine_error=str(exc)
+
+
+def screen_human_move(usi):
+    if not isinstance(usi,str):
+        raise ValueError('画面対局では指し手を選んでください')
+    for move in board.legal_moves:
+        if move.usi()==usi:
+            return move
+    raise ValueError('この局面では合法手ではありません')
+
+
+def play_screen_ai():
+    """Commit a legal reply to the current board while the caller holds LOCK."""
+    global pending, engine_error, game_revision
+    if board.turn!=ai_side or board.is_game_over():
+        return
+    pending=None
+    try:
+        usi=engine_move()
+        if usi is None:
+            raise ValueError('エンジンに指し手がありません')
+        try:
+            move=shogi.Move.from_usi(usi) if isinstance(usi,str) else None
+        except (ValueError,IndexError):
+            move=None
+        if not move or move.usi()!=usi:
+            raise ValueError('エンジンの指し手の形式が不正です')
+        if move not in board.legal_moves:
+            raise ValueError('エンジンの手が合法手と一致しません')
+    except Exception as exc:
+        engine_error=str(exc) or '将棋エンジンの応手を取得できません'
+        return
+    board.push(move)
+    game_revision+=1
+    engine_error=None
+    screen_retry_ids.clear()
+
+
+def require_current_revision(data):
+    revision=data.get('expected_revision')
+    if type(revision) is not int or revision!=game_revision:
+        raise ValueError('局面が変わりました。操作をやり直してください')
+
+
+def request_id(data):
+    value=data.get('request_id')
+    if not isinstance(value,str) or not 1<=len(value)<=64:
+        raise ValueError('リクエスト ID が不正です')
+    return value
 
 
 class PlanLegFailure(ValueError):
@@ -352,6 +407,12 @@ def _preview(image):
     return base64.b64encode(encoded).decode() if ok else None
 
 
+def capture_is_current(stop, revision):
+    """Check whether the automatic frame still belongs to this observation."""
+    return (not stop.is_set() and game_mode=='physical' and game_revision==revision
+            and auto.get('status')!='paused' and not auto.get('reset_stability'))
+
+
 def automatic_game(source, value, stop):
     """Observe one human move at a time; pause before unverified robot motion."""
     global auto, game_revision
@@ -359,7 +420,7 @@ def automatic_game(source, value, stop):
     while not stop.is_set():
         probe=False
         with LOCK:
-            if stop.is_set(): break
+            if stop.is_set() or game_mode!='physical': break
             if auto.pop('reset_stability',False):
                 tracker.previous = None
                 tracker.stable = 0
@@ -391,18 +452,21 @@ def automatic_game(source, value, stop):
         if probe:
             mark_reach()
             with LOCK:
-                if pending and pending.get('reach') not in (None,'ok'):
+                if not stop.is_set() and pending and pending.get('reach') not in (None,'ok'):
                     auto['message']=pending['usi']+' は'+pending['reach']+'。人が置いて、実盤に合わせて記録してください。'
         if need_wait:
             stop.wait(1)
             continue
         try:
-            image = _camera_frame(source, value)
+            with AUTO_CAPTURE_LOCK:
+                with LOCK:
+                    if not capture_is_current(stop,current_revision): continue
+                image = _camera_frame(source, value)
             preview = _preview(image)
             pts = detect_marker_corners(image)
             result = tracker.feed(normalized(image, pts), position)
             with LOCK:
-                if stop.is_set() or auto.get('status') == 'paused' or current_revision != game_revision: continue
+                if not capture_is_current(stop,current_revision): continue
                 auto['image'] = preview
                 auto['corners'] = pts
                 status = result['status']
@@ -426,7 +490,7 @@ def automatic_game(source, value, stop):
             tracker.stable = 0
             with LOCK:
                 if stop.is_set(): break
-                if auto.get('status') == 'paused': continue
+                if not capture_is_current(stop,current_revision): continue
                 auto.update(status='looking', message=str(exc))
                 if 'preview' in locals(): auto['image'] = preview
         stop.wait(1.2)
@@ -434,14 +498,22 @@ def automatic_game(source, value, stop):
 
 def state():
     side='black' if ai_side==shogi.BLACK else 'white'
-    return {'sfen':board.sfen(),'board':board.sfen().split()[0], 'turn':'先手' if board.turn==shogi.BLACK else '後手',
-            'legal_count':len(list(board.legal_moves)), 'game_over':board.is_game_over(),
+    legal_moves=[move.usi() for move in board.legal_moves]
+    sfen=board.sfen()
+    data={'sfen':sfen,'board':sfen.split()[0], 'turn':'先手' if board.turn==shogi.BLACK else '後手',
+            'legal_count':len(legal_moves), 'legal_moves':legal_moves, 'game_over':board.is_game_over(),
             'ai_side':'先手' if ai_side==shogi.BLACK else '後手', 'ai_turn':board.turn==ai_side,
             'pending':pending, 'engine_error':engine_error,
+            'mode':game_mode, 'revision':game_revision, 'reset_id':reset_id,
+            'history':[move.usi() for move in board.move_stack],
+            'auto':dict(auto)}
+    if game_mode=='physical':
+        data.update({
             'simulation':{**sim_job,'stale':sim_job.get('revision') is not None and sim_job.get('revision')!=game_revision},
             'board_pose':board_pose(),'robot':robot_job,'robot_live':robot_live,'offsets':load_offsets(),
-            'auto':dict(auto), 'teaching':teach_store.public_state(teach_session),
-            'learned_teaching':{'side':side,'candidates':learned_teaching_candidates(side)}}
+            'teaching':teach_store.public_state(teach_session),
+            'learned_teaching':{'side':side,'candidates':learned_teaching_candidates(side)}})
+    return data
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -459,15 +531,26 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond({'error':'Not found'},404)
         return self.respond((ROOT/'index.html').read_bytes(),content='text/html; charset=utf-8')
     def do_POST(self):
-        global board, frame, frame_id, baseline, corners, controller_process, ai_side, pending, engine_error, sim_job, game_revision
+        global board, frame, frame_id, baseline, corners, controller_process, ai_side, pending, engine_error, sim_job, game_mode, game_revision
         global reference_corners, robot_live, robot_job, auto, auto_thread, auto_stop, auto_camera, teach_session
+        global reset_id
         if (not self.host_ok() or self.path != '/api' or self.headers.get('Origin') != f'http://127.0.0.1:{self.server.server_port}' or self.headers.get('X-Token') != TOKEN):
             return self.respond({'error':'Forbidden'},403)
         try:
             length=int(self.headers.get('Content-Length','0'))
             if not 0<length<16384: raise ValueError('リクエストが不正です')
             data=json.loads(self.rfile.read(length)); action=data.get('action')
-            with LOCK:
+            capture_lock=AUTO_CAPTURE_LOCK if action=='reset' else nullcontext()
+            with capture_lock, LOCK:
+                if action in ('move','suggest'):
+                    if data.get('mode','physical')!=game_mode:
+                        raise ValueError('対局モードが変わりました')
+                    if game_mode=='screen':
+                        require_current_revision(data)
+                        if board.is_game_over():
+                            raise ValueError('対局は終了しています')
+                elif game_mode=='screen' and action not in ('state','reset'):
+                    raise ValueError('実盤対局でのみ使える操作です')
                 out={}
                 if action=='state': pass
                 elif action=='teach_begin':
@@ -597,21 +680,46 @@ class Handler(BaseHTTPRequestHandler):
                 elif action=='move':
                     if pending or board.turn==ai_side:
                         raise ValueError('AI の手番です。相手の指し手は入力できません')
-                    move=shogi.Move.from_usi(data.get('usi',''))
-                    if move not in board.legal_moves: raise ValueError('この局面では合法手ではありません')
+                    if game_mode=='screen':
+                        move=screen_human_move(data.get('usi'))
+                    else:
+                        move=shogi.Move.from_usi(data.get('usi',''))
+                        if move not in board.legal_moves: raise ValueError('この局面では合法手ではありません')
                     board.push(move); baseline=None;game_revision+=1
-                    stage_ai()
+                    if game_mode=='screen':
+                        play_screen_ai()
+                    else:
+                        stage_ai()
                 elif action=='reset':
                     side=data.get('ai_side','white')
                     if side not in ('black','white'): raise ValueError('AI の手番を選択してください')
-                    ai_side=shogi.BLACK if side=='black' else shogi.WHITE
-                    auto_stop.set();auto={'status':'idle'}
-                    board=shogi.Board(); baseline=None; pending=None;engine_error=None;game_revision+=1
-                    robot_job={'status':'idle'}; reset_pose()
-                    stage_ai()
+                    mode=data.get('mode','physical')
+                    if mode not in ('screen','physical'): raise ValueError('対局モードを選択してください')
+                    incoming_id=request_id(data) if 'request_id' in data else None
+                    if incoming_id is None or incoming_id!=reset_id:
+                        if incoming_id is not None:
+                            require_current_revision(data)
+                        game_mode=mode
+                        reset_id=incoming_id
+                        screen_retry_ids.clear()
+                        ai_side=shogi.BLACK if side=='black' else shogi.WHITE
+                        auto_stop.set();auto={'status':'idle'}
+                        board=shogi.Board(); baseline=None; pending=None;engine_error=None;game_revision+=1
+                        robot_job={'status':'idle'}
+                        if game_mode=='screen':
+                            play_screen_ai()
+                        else:
+                            reset_pose()
+                            stage_ai()
                 elif action=='suggest':
                     if board.turn!=ai_side: raise ValueError('相手の手番です')
-                    if pending is None: stage_ai()
+                    if game_mode=='screen':
+                        retry_id=request_id(data)
+                        if retry_id not in screen_retry_ids:
+                            screen_retry_ids.add(retry_id)
+                            play_screen_ai()
+                    elif pending is None:
+                        stage_ai()
                 elif action=='confirm_ai':
                     if board.turn!=ai_side: raise ValueError('確認待ちの AI の指し手がありません')
                     if data.get('confirmed') is not True: raise ValueError('盤と持ち駒を確認してください')
