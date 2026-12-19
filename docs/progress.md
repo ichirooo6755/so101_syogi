@@ -14,6 +14,10 @@
 | SO-101 書道 | 実機で 1–4 文字を書く段階。正本は別リポジトリ [syodo](https://github.com/ichirooo6755/syodo)。本リポジトリの `so101/syodo/` は同内容の取り込み（学習 run・データセットは大容量のため未収録） | [`so101/syodo/README.md`](../so101/syodo/README.md)、[`so101/syodo/docs/hardware-open.md`](../so101/syodo/docs/hardware-open.md)、[`so101/syodo/docs/training-runs.md`](../so101/syodo/docs/training-runs.md) |
 | 薄膜シミュ | 履歴として取り込み。コードと代表出力のみ（大きな状態ファイルは未収録） | [`so101/soap_film/README.md`](../so101/soap_film/README.md) |
 
+## 2026-12-20 進捗確認
+
+12月11日の進捗記録から今回の確認まで、`main` に追加コミットはなく、オープン中の PR は0件でした。将棋では、実際のやねうら王を使って画面から人が一手指し、合法な応手が盤面と棋譜に反映されることの確認が残っています。今回確認したのは GitHub 上の変更状況です。テスト結果は次節の12月11日の記録を参照してください。[確認時点のコミット](https://github.com/ichirooo6755/so101_syogi/commit/ed41b37e4c1876640f74e4ebeafc6c1828bb2be2)
+
 ## 2026-12-11 時点の統合状況
 
 PR #6〜#10 をマージし、関連する9本の作業ブランチの変更がすべて `main` に入ったことを確認しました。[統合コミット `243b753`](https://github.com/ichirooo6755/so101_syogi/commit/243b7531d59d7da90a2110bf9433a0c3dffe44df)
